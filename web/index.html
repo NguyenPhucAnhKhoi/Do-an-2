@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <base href="/web/" />
+  <title>signtype. — Luyện Ngôn Ngữ Ký Hiệu Tiếng Việt</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="theme.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Subtle kinetic background accent that reacts to combo streak -->
+  <div class="bg-aura" id="bgAura" aria-hidden="true"></div>
+
+  <!-- Minimalist Top Navigation Bar (56px) -->
+  <header class="topbar">
+    <div class="brand" id="brandHome" role="button" tabindex="0">
+      <span class="brand-mark" aria-hidden="true">
+        <svg class="brand-svg" viewBox="0 0 32 32" fill="none">
+          <!-- Subtle AI vision corner brackets -->
+          <path d="M5.5 10V7.2A1.7 1.7 0 0 1 7.2 5.5H10M22 5.5h2.8a1.7 1.7 0 0 1 1.7 1.7V10M26.5 22v2.8a1.7 1.7 0 0 1-1.7 1.7H22M10 26.5H7.2a1.7 1.7 0 0 1-1.7-1.7V22" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity="0.38" />
+          <!-- Bold, well-proportioned geometric sign hand -->
+          <path d="M12.2 15.8V9.4a1.35 1.35 0 0 1 2.7 0v5.1h.35V8.1a1.35 1.35 0 0 1 2.7 0v6.4h.35V9.8a1.35 1.35 0 0 1 2.7 0v6.7h.35v-3.1a1.3 1.3 0 0 1 2.6 0v5.6c0 3.7-2.85 6.5-6.65 6.5h-1.8c-2.7 0-4.9-1.45-6.1-3.85l-1.95-3.9a1.4 1.4 0 0 1 2.38-1.45l1.97 2.4c.22.27.4.18.4-.15v-2.75Z" fill="currentColor" />
+          <!-- AI landmark node on palm -->
+          <circle cx="16.6" cy="19.6" r="1.45" fill="var(--accent)" />
+        </svg>
+      </span>
+      <span class="wordmark">sign<span class="wordmark-sub">type</span><span class="dot">.</span></span>
+    </div>
+
+    <nav class="nav-segment" id="navSegment" role="tablist" aria-label="Điều hướng chính">
+      <span class="nav-indicator" id="navIndicator" aria-hidden="true"></span>
+      <button class="seg-btn active" data-view="practice" role="tab" aria-selected="true">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 4 2.5 9l9.5 5 9.5-5L12 4Z" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" />
+          <path d="M6 11.2v4.6c0 1.4 2.7 2.7 6 2.7s6-1.3 6-2.7v-4.6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M21 9.5v5.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+        </svg>
+        <span>Học tập</span>
+      </button>
+      <button class="seg-btn" data-view="curriculum" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 6.5C10.3 5.2 7.8 4.8 4.5 5c-.6 0-1 .5-1 1v11.5c0 .6.5 1 1 1 3.3-.2 5.8.2 7.5 1.5 1.7-1.3 4.2-1.7 7.5-1.5.5 0 1-.4 1-1V6c0-.5-.4-1-1-1-3.3-.2-5.8.2-7.5 1.5Z" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" />
+          <path d="M12 6.5V20" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+        </svg>
+        <span>Giáo trình 12 bài</span>
+      </button>
+      <button class="seg-btn" data-view="speller" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M10.5 3.5 12.2 8.8 17.5 10.5 12.2 12.2 10.5 17.5 8.8 12.2 3.5 10.5 8.8 8.8 10.5 3.5Z" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" />
+          <path d="M18 14.5 18.8 16.7 21 17.5 18.8 18.3 18 20.5 17.2 18.3 15 17.5 17.2 16.7 18 14.5Z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" />
+        </svg>
+        <span>Đánh vần tên</span>
+      </button>
+    </nav>
+
+    <div class="top-actions">
+      <button class="tool-btn" id="toggleBlindBtn" title="Bật/tắt Chế độ Mù (ẩn ảnh gợi ý)">
+        <svg id="eyeIcon" viewBox="0 0 20 20" fill="none"><path d="M2.5 10s3-5 7.5-5 7.5 5 7.5 5-3 5-7.5 5-7.5-5-7.5-5Z" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="2.2" stroke="currentColor" stroke-width="1.6"/></svg>
+        <span id="blindBtnText">Gợi ý</span>
+      </button>
+      <button class="tool-btn icon-only" id="toggleSoundBtn" title="Bật/tắt âm thanh">
+        <svg id="soundSvg" viewBox="0 0 20 20" fill="none"><path d="M3.5 8h3l4-3.5v11l-4-3.5h-3V8Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M13.5 7.2a4 4 0 0 1 0 5.6M15.8 5a7 7 0 0 1 0 10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+      <button class="tool-btn icon-only" id="toggleThemeBtn" title="Đổi giao diện Tối / Sáng">
+        <svg id="themeSvg" viewBox="0 0 20 20" fill="none"><path d="M15.5 12.2A6 6 0 0 1 7.8 4.5a6.2 6.2 0 1 0 7.7 7.7Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="progress-badge" id="headerProgressBadge" title="Số bài đã hoàn thành">0/12</div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- ==================== VIEW 1: FOCUSED TYPING STUDIO (100VH) ==================== -->
+    <section class="view active" id="view-practice">
+      <!-- Slim Context & Telemetry Strip -->
+      <div class="context-bar">
+        <div class="lesson-crumb">
+          <button class="crumb-nav" id="prevLessonBtn" title="Bài trước">
+            <svg viewBox="0 0 16 16" fill="none"><path d="M10 3.5 5.5 8l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="crumb-info" id="openCurriculumQuick" role="button" tabindex="0" title="Mở danh sách 12 bài học">
+            <span class="crumb-stage" id="stageTag">CHẶNG 01 • BÀI 01</span>
+            <h1 class="crumb-title" id="lessonTitle">Nắm & Mở: A – B</h1>
+          </div>
+          <button class="crumb-nav" id="nextLessonBtn" title="Bài tiếp theo">
+            <svg viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+
+        <!-- 3-Phase Lesson Stepper (Guide -> Practice -> Required Exam) -->
+        <div class="phase-stepper" id="phaseStepper" role="tablist" aria-label="Giai đoạn bài học">
+          <span class="phase-indicator" id="phaseIndicator" aria-hidden="true"></span>
+          <button class="phase-step active" data-phase="guide" id="phaseBtnGuide">
+            <span class="phase-num">1</span>
+            <span>Hướng dẫn</span>
+          </button>
+          <span class="phase-arrow" aria-hidden="true"></span>
+          <button class="phase-step" data-phase="practice" id="phaseBtnPractice">
+            <span class="phase-num">2</span>
+            <span>Luyện tập</span>
+          </button>
+          <span class="phase-arrow" aria-hidden="true"></span>
+          <button class="phase-step" data-phase="exam" id="phaseBtnExam">
+            <span class="phase-num">3</span>
+            <span>Kiểm tra</span>
+          </button>
+        </div>
+
+        <!-- Right slot always occupies space so phase-stepper never shifts horizontally -->
+        <div class="practice-context-right-host" id="practiceContextRightHost">
+          <div class="context-right" id="contextRight">
+            <!-- Quiet Monkeytype-style Live Telemetry -->
+            <div class="telemetry">
+              <div class="stat">
+                <span class="stat-val" id="statSpm">0</span>
+                <span class="stat-lbl">spm</span>
+              </div>
+              <span class="stat-sep"></span>
+              <div class="stat">
+                <span class="stat-val accent" id="statAcc">100%</span>
+                <span class="stat-lbl">chính xác</span>
+              </div>
+              <span class="stat-sep"></span>
+              <div class="stat">
+                <span class="stat-val warm" id="statCombo">0</span>
+                <span class="stat-lbl">combo</span>
+              </div>
+              <span class="stat-sep"></span>
+              <div class="stat">
+                <span class="stat-val" id="statProg">0/14</span>
+                <span class="stat-lbl">ký hiệu</span>
+              </div>
+            </div>
+
+            <div class="stage-tools">
+              <button class="mini-action" id="skipBtn" title="Bỏ qua ký hiệu hiện tại (Tab)">Bỏ qua</button>
+              <button class="mini-action" id="restartBtn" title="Làm lại giai đoạn hiện tại (Esc)">Làm lại</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PHASE 1 DEDICATED INTERACTIVE LETTER-BY-LETTER GUIDE + LIVE WEBCAM BESIDE IT -->
+      <div class="guide-stage hidden" id="guideStage">
+        <div class="guide-layout">
+          <div class="guide-card">
+            <div class="guide-top-grid">
+              <div class="guide-photo-frame">
+                <img id="guideImg" src="../assets/pose_sample/A.png" alt="Hướng dẫn ký hiệu" />
+                <span class="guide-letter-chip" id="guideLetterChip">A</span>
+              </div>
+
+              <div class="guide-info-col">
+                <div class="guide-head">
+                  <div>
+                    <span class="kicker accent-kicker" id="guideStepKicker">HƯỚNG DẪN CHỮ MỚI · 1 / 2</span>
+                    <h2 id="guideHeading">Cách làm chữ A</h2>
+                  </div>
+                  <span class="guide-wrist-badge" id="guideWristBadge">Cổ tay: Thẳng đứng</span>
+                </div>
+
+                <ol class="guide-steps-list" id="guideStepsList"></ol>
+              </div>
+            </div>
+
+            <div class="guide-fingers-wrap">
+              <div class="guide-finger-head">
+                <span class="kicker">TƯ THẾ 5 NGÓN TAY</span>
+                <span class="guide-try-pill" id="guideTryPill">Thực hành thử chữ A trước webcam bên cạnh</span>
+              </div>
+              <div class="finger-pills" id="guideFingerPills"></div>
+            </div>
+
+            <div class="guide-nav">
+              <div class="guide-dots" id="guideDots"></div>
+              <div class="guide-btns">
+                <button class="btn-secondary" id="guidePrevBtn">← Chữ trước</button>
+                <button class="btn-primary" id="guideNextBtn">
+                  <span id="guideNextLabel">Chữ tiếp theo</span>
+                  <svg viewBox="0 0 16 16" fill="none"><path d="M3.5 8h9M8.5 4l4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Persistent Camera Dock mounts here during Phase 1 -->
+          <div class="guide-cam-slot" id="guideCamSlot"></div>
+        </div>
+      </div>
+
+      <!-- PHASE 3 LOBBY: CHOOSE DIFFICULTY BEFORE STARTING EXAM TIMER -->
+      <div class="exam-lobby hidden" id="examLobby">
+        <div class="exam-lobby-card">
+          <div class="exam-lobby-head">
+            <span class="kicker accent-kicker" id="examLobbyKicker">CHUẨN BỊ KIỂM TRA · BÀI 01</span>
+            <h2 id="examLobbyTitle">Chọn mức độ bài kiểm tra</h2>
+            <p class="exam-lobby-sub">
+              Chọn mức phù hợp với bạn — đồng hồ đếm ngược chỉ bắt đầu chạy sau khi bấm <strong>Bắt đầu làm bài</strong>.
+            </p>
+          </div>
+
+          <div class="lobby-diff-grid" id="lobbyDiffGrid"></div>
+
+          <div class="exam-lobby-foot">
+            <button type="button" class="btn-secondary" id="backToPracticeBtn">← Quay lại Luyện tập</button>
+            <button type="button" class="btn-primary exam-start-btn" id="startExamBtn">
+              <span id="startExamBtnLabel">Bắt đầu kiểm tra (Dễ)</span>
+              <svg viewBox="0 0 16 16" fill="none"><path d="M3.5 8h9M8.5 4l4 4-4 4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PHASE 2 & 3: KINETIC TYPING RIBBON + STUDIO DOCK -->
+      <div class="practice-drill-host" id="practiceDrillHost">
+        <div class="drill-shell" id="drillShell">
+        <div class="ribbon-stage" id="ribbonStage">
+          <!-- Exam mode header banner with difficulty switcher & live countdown timer (Phase 3: Exam) -->
+          <div class="exam-banner hidden" id="examBanner" data-diff="medium">
+            <div class="exam-banner-row">
+              <div class="exam-banner-left">
+                <span class="exam-dot"></span>
+                <strong>BÀI KIỂM TRA</strong>
+                <div class="diff-switcher" id="examDiffSwitcher" role="group" aria-label="Mức độ bài kiểm tra">
+                  <button type="button" class="diff-btn" data-diff="easy">Dễ</button>
+                  <button type="button" class="diff-btn active" data-diff="medium">Trung bình</button>
+                  <button type="button" class="diff-btn" data-diff="hard">Khó</button>
+                </div>
+                <span class="exam-rule-text" id="examRuleText">Ẩn ảnh mẫu · Giữ gợi ý 5 ngón · Đạt ≥ 80%</span>
+              </div>
+              <div class="exam-timer-pill" id="examTimerPill">
+                <svg viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8.5" r="5.5" stroke="currentColor" stroke-width="1.5"/><path d="M8 5.5v3.2l2 1.3M6 1.5h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                <span id="examTimerText">00:45</span>
+              </div>
+            </div>
+            <div class="exam-timer-track">
+              <div class="exam-timer-fill" id="examTimerFill"></div>
+            </div>
+          </div>
+
+          <!-- The Flowing Word Stream with Gliding Caret -->
+          <div class="ribbon-viewport" id="ribbonViewport">
+            <div class="gliding-caret" id="glidingCaret" aria-hidden="true"></div>
+            <div class="word-ribbon" id="wordRibbon" aria-live="polite"></div>
+          </div>
+
+          <!-- Subtle Progress Hairline -->
+          <div class="ribbon-footer">
+            <div class="lesson-progress-line">
+              <div class="lesson-progress-fill" id="lessonProgressFill"></div>
+            </div>
+            <div class="ribbon-hint-row">
+              <span id="livePromptText">Giơ tay làm chữ <strong>A</strong> trước webcam để khớp ký hiệu</span>
+              <span class="kbd-hints"><kbd>Tab</kbd> bỏ qua · <kbd>Esc</kbd> làm lại</span>
+            </div>
+          </div>
+        </div>
+
+      <!-- LOWER STUDIO DOCK: Balanced 2-Column Hand Blueprint + Live Camera -->
+      <div class="studio-dock">
+        <!-- Left: Hand Pose + 5-Finger Visual Blueprint -->
+        <div class="dock-card pose-dock">
+          <div class="pose-visual">
+            <img id="poseImg" src="../assets/pose_sample/A.png" alt="Dáng tay chữ A" />
+            <div class="blind-veil hidden" id="blindVeil">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A9.7 9.7 0 0 1 12 5c5 0 8.5 4.5 9.5 7-.4 1-1.3 2.5-2.7 3.8M6.5 6.5C4.5 8 3.2 10.2 2.5 12c1 2.5 4.5 7 9.5 7 1.6 0 3.1-.4 4.4-1.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Chế độ Mù</span>
+              <small>Tự nhớ tư thế ngón tay</small>
+            </div>
+          </div>
+
+          <div class="pose-details">
+            <div class="pose-title-row">
+              <div class="big-target-letter" id="bigTargetLetter">A</div>
+              <div>
+                <span class="kicker" id="poseWristTag">CỔ TAY: THẲNG ĐỨNG</span>
+                <p class="pose-cue" id="poseCue"></p>
+              </div>
+            </div>
+
+            <!-- 5-Finger Visual State Pills (Unique pedagogical feature!) -->
+            <div class="finger-blueprint">
+              <span class="kicker">TRẠNG THÁI 5 NGÓN TAY</span>
+              <div class="finger-pills" id="fingerPills"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Persistent Webcam Slot (shared seamlessly with Phase 1 Guide!) -->
+        <div class="drill-cam-slot" id="drillCamSlot">
+          <div class="dock-card cam-dock" id="camDock">
+            <div class="cam-stage" id="camStage">
+              <video id="webcamVideo" autoplay playsinline muted class="hidden"></video>
+              <canvas id="webcamOverlay" class="webcam-overlay hidden" aria-hidden="true"></canvas>
+
+              <div class="cam-idle" id="camIdle">
+                <div class="scan-frame">
+                  <span></span><span></span><span></span><span></span>
+                  <svg viewBox="0 0 32 32" fill="none"><path d="M10 21V11.5a1.8 1.8 0 0 1 3.6 0V16m0-6.5a1.8 1.8 0 0 1 3.6 0V16m0-5a1.8 1.8 0 0 1 3.6 0V17m0-3.5a1.8 1.8 0 0 1 3.6 0V20a7 7 0 0 1-7 7h-2.8a6 6 0 0 1-6-6v-3.5a1.8 1.8 0 0 1 3.6 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </div>
+                <p>Bật webcam để thực hành & nhận diện tay</p>
+              </div>
+
+              <!-- Floating Top-Left Camera Control -->
+              <div class="cam-top-overlay">
+                <button class="cam-pill" id="toggleCamBtn">
+                  <span class="live-dot" id="camLiveDot"></span>
+                  <span id="camBtnLabel">Bật Webcam</span>
+                </button>
+              </div>
+
+              <!-- Floating Bottom AI Telemetry + Circular Lock Ring -->
+              <div class="cam-hud">
+                <div class="ring-wrap">
+                  <svg class="lock-ring" viewBox="0 0 44 44">
+                    <circle class="ring-bg" cx="22" cy="22" r="18" />
+                    <circle class="ring-fg" id="lockRingFg" cx="22" cy="22" r="18" />
+                  </svg>
+                  <span class="ring-letter" id="hudLetter">—</span>
+                </div>
+                <div class="hud-meta">
+                  <div class="hud-line">
+                    <span class="hud-status" id="hudStatus">Đang chờ tín hiệu</span>
+                    <span class="hud-pct" id="hudPct">0%</span>
+                  </div>
+                  <span class="hud-sub" id="hudOod">Bật webcam để bắt đầu nhận diện tay</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTTOM ULTRA-SLIM 22-KEY VSL MASTERY STRIP (Keybr-style) -->
+      <div class="mastery-strip">
+        <div class="strip-label">
+          <span>22 KÝ HIỆU</span>
+        </div>
+        <div class="key-row" id="vslKeyRow"></div>
+      </div>
+      </div><!-- /.drill-shell -->
+      </div><!-- /#practiceDrillHost -->
+    </section>
+
+    <!-- ==================== VIEW 2: 4-STAGE / 12-LESSON LUXURY CURRICULUM ==================== -->
+    <section class="view" id="view-curriculum">
+      <!-- Architectural Spotlight Hero Banner -->
+      <div class="cur-hero">
+        <div class="cur-hero-main">
+          <div class="cur-eyebrow-row">
+            <span class="kicker accent-kicker">LỘ TRÌNH CHUẨN HÓA VSL 22</span>
+            <span class="cur-dot-sep"></span>
+            <span class="kicker">4 CHẶNG · 12 BÀI THỰC HÀNH</span>
+          </div>
+          <h2>Làm chủ Ngôn ngữ Ký hiệu <br />theo nhịp gõ từng bước.</h2>
+          <p class="cur-lead">
+            Mỗi bài mở khóa tối đa 2–3 dáng tay mới, lồng ghép từ tiếng Việt có nghĩa và ôn xen kẽ
+            để hình thành trí nhớ cơ bắp tự nhiên.
+          </p>
+
+          <div class="cur-hero-actions">
+            <button class="btn-primary cur-cta" id="curContinueBtn">
+              <span id="curContinueLabel">Tiếp tục Bài 01</span>
+              <svg viewBox="0 0 16 16" fill="none"><path d="M3.5 8h9M8.5 4l4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Right Hero: Circular Mastery Gauge + Floating Pose Fan -->
+        <div class="cur-hero-aside">
+          <div class="cur-gauge-card">
+            <div class="cur-ring-wrap">
+              <svg class="cur-ring" viewBox="0 0 88 88">
+                <circle class="cur-ring-bg" cx="44" cy="44" r="36" />
+                <circle class="cur-ring-fg" id="curRingFg" cx="44" cy="44" r="36" />
+              </svg>
+              <div class="cur-ring-center">
+                <strong id="curDoneCount">0</strong>
+                <span>/12</span>
+              </div>
+            </div>
+            <div class="cur-gauge-meta">
+              <span class="kicker">TIẾN ĐỘ TỔNG</span>
+              <strong class="cur-gauge-pct" id="curPctLabel">0% hoàn thành</strong>
+              <small id="curMasteredLetters">0/22 chữ cái thành thạo</small>
+            </div>
+          </div>
+
+          <div class="cur-next-fan" id="curNextFan" title="Bấm để vào ngay bài kế tiếp"></div>
+        </div>
+      </div>
+
+      <!-- Stage Quick-Filter Bar -->
+      <div class="stage-nav-bar" id="stageNavBar"></div>
+
+      <!-- Vertical Connected Stage Roadmap -->
+      <div class="roadmap" id="stagesList"></div>
+    </section>
+
+    <!-- ==================== VIEW 3: CUSTOM NAME SPELLER ==================== -->
+    <section class="view" id="view-speller">
+      <div class="speller-composer" id="spellerComposer">
+        <div class="speller-box" id="spellerBox">
+          <span class="kicker accent-kicker">TRẢI NGHIỆM CÁ NHÂN HÓA</span>
+          <h2>Đánh vần tên của bạn bằng Ngôn ngữ Ký hiệu</h2>
+          <p>
+            Gõ tên hoặc câu tiếng Việt bất kỳ — hệ thống tự bỏ dấu, tách từ theo nhịp tay
+            và trình diễn từng ký hiệu trực quan.
+          </p>
+
+          <form class="speller-form" id="spellerForm">
+            <div class="speller-input-wrap">
+              <input
+                type="text"
+                id="spellerInput"
+                maxlength="36"
+                placeholder="Nhập tên của bạn (vd: MINH ANH, XIN CHAO)..."
+                autocomplete="off"
+              />
+              <span class="speller-count" id="spellerCount">7 ký hiệu</span>
+              <button type="button" class="speller-clear hidden" id="spellerClearBtn" title="Xóa nhanh" aria-label="Xóa nhanh">×</button>
+            </div>
+            <button type="submit" class="btn-primary speller-submit">
+              <span>Luyện với Webcam</span>
+              <svg viewBox="0 0 16 16" fill="none"><path d="M3.5 8h9M8.5 4l4 4-4 4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </form>
+
+          <div class="speller-presets" id="spellerPresets">
+            <button type="button" class="preset active" data-val="XIN CHAO">XIN CHAO</button>
+            <button type="button" class="preset" data-val="VIET NAM">VIET NAM</button>
+            <button type="button" class="preset" data-val="CAM ON BAN">CAM ON BAN</button>
+            <button type="button" class="preset" data-val="KHTN HCMUS">KHTN HCMUS</button>
+            <button type="button" class="preset is-random" id="spellerRandomBtn" title="Gợi ý câu ngẫu nhiên">
+              <svg viewBox="0 0 16 16" fill="none"><path d="M2.5 5h2.2c1.2 0 1.9.7 2.8 2l1 1.6c.9 1.3 1.6 2 2.8 2h2.2M11.5 3l2 2-2 2M2.5 11h2.2c1.2 0 1.9-.7 2.8-2M11.5 9l2 2-2 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Ngẫu nhiên</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Dynamic Playback & Live Hand-Cue Bar -->
+        <div class="speller-toolbar" id="spellerToolbar">
+          <div class="speller-play-group">
+            <button type="button" class="sp-play-btn" id="spellerPlayBtn">
+              <svg id="spPlayIcon" viewBox="0 0 16 16" fill="none"><path d="M4.5 3.2 12.8 8l-8.3 4.8V3.2Z" fill="currentColor"/></svg>
+              <span id="spPlayLabel">Phát tuần tự</span>
+            </button>
+            <div class="sp-speed-group" id="spellerSpeedGroup" role="group" aria-label="Tốc độ phát">
+              <button type="button" class="sp-speed-btn" data-ms="1100">Chậm</button>
+              <button type="button" class="sp-speed-btn active" data-ms="720">Vừa</button>
+              <button type="button" class="sp-speed-btn" data-ms="420">Nhanh</button>
+            </div>
+          </div>
+
+          <div class="speller-cue-bar" id="spellerCueBar">
+            <span class="sp-cue-letter" id="spCueLetter">X</span>
+            <div class="sp-cue-text">
+              <span class="sp-cue-wrist" id="spCueWrist">NGHIÊNG 3/4</span>
+              <span class="sp-cue-desc" id="spCueDesc">Rê chuột hoặc bấm vào từng thẻ để xem hướng dẫn tư thế tay</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="speller-cards" id="spellerCards"></div>
+      </div>
+
+      <!-- Inline Practice Studio right inside Tab 3 (mounts shared drillShell + live webcam) -->
+      <div class="speller-practice-wrap hidden" id="spellerPracticeWrap">
+        <div class="speller-practice-bar">
+          <div class="speller-practice-left">
+            <button type="button" class="mini-action sp-back-btn" id="spellerBackBtn">
+              <svg viewBox="0 0 16 16" fill="none"><path d="M10 3.5 5.5 8l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Đổi câu</span>
+            </button>
+            <div class="sp-practice-meta">
+              <span class="crumb-stage">ĐÁNH VẦN TÊN RIÊNG</span>
+              <strong class="sp-practice-title" id="spellerPracticeTitle">"XIN CHAO"</strong>
+            </div>
+          </div>
+          <div class="speller-context-right-host" id="spellerContextRightHost"></div>
+        </div>
+        <div class="speller-drill-host" id="spellerDrillHost"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MONKEYTYPE-STYLE ANALYTICS MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="resultModal">
+    <div class="result-sheet">
+      <div class="result-top">
+        <div>
+          <span class="kicker" id="resLessonTag">HOÀN THÀNH BÀI 01</span>
+          <h2 id="resHeadline">Tuyệt vời!</h2>
+        </div>
+        <div class="rank-pill" id="resRank">S</div>
+      </div>
+
+      <div class="result-kpis">
+        <div class="kpi">
+          <span class="kpi-lbl">TỐC ĐỘ</span>
+          <strong class="kpi-val accent" id="resSpm">0</strong>
+          <small>ký hiệu / phút</small>
+        </div>
+        <div class="kpi">
+          <span class="kpi-lbl">CHÍNH XÁC</span>
+          <strong class="kpi-val" id="resAcc">100%</strong>
+          <small id="resHitMiss">0 đúng · 0 lỗi</small>
+        </div>
+        <div class="kpi">
+          <span class="kpi-lbl">COMBO TỐI ĐA</span>
+          <strong class="kpi-val warm" id="resCombo">0x</strong>
+          <small id="resDuration">0.0 giây</small>
+        </div>
+      </div>
+
+      <!-- Monkeytype-inspired live SPM sparkline chart -->
+      <div class="chart-panel">
+        <div class="chart-head">
+          <span class="kicker">NHỊP TỐC ĐỘ TRONG BÀI (SPM THEO KÝ HIỆU)</span>
+          <span class="chart-insight" id="resInsight"></span>
+        </div>
+        <svg class="spm-chart" id="spmChart" viewBox="0 0 460 110" preserveAspectRatio="none"></svg>
+      </div>
+
+      <!-- Difficulty picker shown right before entering/retrying Exam -->
+      <div class="modal-diff-box hidden" id="modalDiffBox">
+        <div class="modal-diff-head">
+          <span class="kicker">CHỌN MỨC ĐỘ KIỂM TRA</span>
+          <span class="modal-diff-summary" id="modalDiffSummary">Trung bình · Ẩn ảnh mẫu · Đạt ≥ 80%</span>
+        </div>
+        <div class="modal-diff-grid" id="modalDiffGrid">
+          <button type="button" class="modal-diff-opt" data-diff="easy">
+            <strong>Dễ</strong>
+            <small>Ít chữ · Có gợi ý · ≥ 70%</small>
+          </button>
+          <button type="button" class="modal-diff-opt active" data-diff="medium">
+            <strong>Trung bình</strong>
+            <small>Đủ đề · Gợi ý 5 ngón · ≥ 80%</small>
+          </button>
+          <button type="button" class="modal-diff-opt" data-diff="hard">
+            <strong>Khó</strong>
+            <small>Nhanh · Ẩn hết · ≥ 90%</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="result-actions">
+        <button class="btn-secondary" id="resReplayBtn">Làm lại</button>
+        <button class="btn-secondary hidden" id="resDrillWeakBtn">Ôn chữ hay nhầm</button>
+        <button class="btn-primary" id="resPrimaryBtn">Làm bài kiểm tra →</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

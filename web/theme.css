@@ -1,0 +1,95 @@
+/* ==========================================================================
+   SIGNTYPE — Central Brand Theme Config (Single Source of Truth)
+   --------------------------------------------------------------------------
+   Để đổi tone màu chủ đạo toàn bộ website (logo, thanh điều hướng, nút bấm,
+   trạng thái ngón tay đặc biệt, khung xương AI webcam, tiến độ...), bạn chỉ
+   cần sửa các biến --brand-* bên dưới (hoặc đổi thuộc tính data-accent trên
+   thẻ <html>: emerald | sky | violet | amber | rose).
+   ========================================================================== */
+
+:root {
+  /* === TONE MÀU CHỦ ĐẠO MẶC ĐỊNH (EMERALD) === */
+  --brand-dark: #22e58b;
+  --brand-dark-end: #0ea5e9;
+  --brand-dark-ink: #041910;
+
+  --brand-light: #0f9f63;
+  --brand-light-end: #0284c7;
+  --brand-light-ink: #ffffff;
+}
+
+/* === BỘ PRESET MÀU SẴN CÓ (đổi bằng <html data-accent="...">) === */
+[data-accent="emerald"] {
+  --brand-dark: #22e58b;
+  --brand-dark-end: #0ea5e9;
+  --brand-dark-ink: #041910;
+  --brand-light: #0f9f63;
+  --brand-light-end: #0284c7;
+  --brand-light-ink: #ffffff;
+}
+
+[data-accent="sky"] {
+  --brand-dark: #38bdf8;
+  --brand-dark-end: #6366f1;
+  --brand-dark-ink: #031522;
+  --brand-light: #0284c7;
+  --brand-light-end: #4f46e5;
+  --brand-light-ink: #ffffff;
+}
+
+[data-accent="violet"] {
+  --brand-dark: #a78bfa;
+  --brand-dark-end: #ec4899;
+  --brand-dark-ink: #120624;
+  --brand-light: #7c3aed;
+  --brand-light-end: #db2777;
+  --brand-light-ink: #ffffff;
+}
+
+[data-accent="amber"] {
+  --brand-dark: #fbbf24;
+  --brand-dark-end: #fb7185;
+  --brand-dark-ink: #1f1302;
+  --brand-light: #d97706;
+  --brand-light-end: #e11d48;
+  --brand-light-ink: #ffffff;
+}
+
+[data-accent="rose"] {
+  --brand-dark: #fb7185;
+  --brand-dark-end: #a855f7;
+  --brand-dark-ink: #24050c;
+  --brand-light: #e11d48;
+  --brand-light-end: #9333ea;
+  --brand-light-ink: #ffffff;
+}
+
+/* === TỰ ĐỘNG TÍNH TOÁN TOÀN BỘ BIẾN PHỤ TỪ MÀU CHỦ ĐẠO === */
+:root,
+[data-theme="dark"] {
+  --accent: var(--brand-dark);
+  --accent-end: var(--brand-dark-end);
+  --accent-ink: var(--brand-dark-ink);
+  --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 36%, transparent);
+  --accent-glow: color-mix(in srgb, var(--accent) 34%, transparent);
+  --accent-gradient: linear-gradient(
+    135deg,
+    var(--accent),
+    color-mix(in srgb, var(--accent) 76%, var(--accent-end))
+  );
+}
+
+[data-theme="light"] {
+  --accent: var(--brand-light);
+  --accent-end: var(--brand-light-end);
+  --accent-ink: var(--brand-light-ink);
+  --accent-soft: color-mix(in srgb, var(--accent) 11%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 34%, transparent);
+  --accent-glow: color-mix(in srgb, var(--accent) 26%, transparent);
+  --accent-gradient: linear-gradient(
+    135deg,
+    var(--accent),
+    color-mix(in srgb, var(--accent) 76%, var(--accent-end))
+  );
+}
