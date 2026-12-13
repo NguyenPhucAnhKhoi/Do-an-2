@@ -19,18 +19,12 @@
 
 ---
 
-## Cách AI hoạt động
+## Trải nghiệm trên Website
 
-```mermaid
-flowchart LR
-    A["Webcam"] --> B["MediaPipe HandLandmarker\n(21 khớp tay 3D)"]
-    B --> C["107 đặc trưng hình học"]
-    C --> D["HandPoseMLP\n(ONNX Runtime Web)"]
-    D --> E["Bộ lọc ổn định & OOD Gate"]
-    E --> F["Nhãn chữ cái VSL"]
-```
-
-Hệ thống theo dõi 21 khớp tay theo thời gian thực, kết hợp bộ lọc chống rung chuyển động, bỏ phiếu theo cửa sổ trượt và cổng lọc cử chỉ lạ (OOD Gate) để hạn chế nhận nhầm.
+- **Học trực quan, từng bước một:** Người mới bắt đầu chỉ cần mở webcam, nhìn ảnh mẫu và sơ đồ 5 ngón tay để làm theo; hệ thống sẽ tự xác nhận ngay khi bạn giơ đúng dáng.
+- **Luyện tập theo nhịp gõ hiện đại:** Mô phỏng trải nghiệm luyện gõ nhanh với chỉ số tốc độ (ký hiệu/phút), độ chính xác, chuỗi combo và gợi ý ôn lại những chữ hay nhầm.
+- **Kiểm tra linh hoạt theo trình độ:** Chọn mức **Dễ**, **Trung bình** hoặc **Khó** trước khi bấm bắt đầu, phù hợp cả khi mới tập lẫn khi muốn thử thách phản xạ không cần gợi ý.
+- **Giao diện gọn gàng, hỗ trợ Tối / Sáng:** Chuyển đổi mượt mà giữa các mục **Học tập**, **Giáo trình 12 bài** và **Đánh vần tên**, lưu tiến độ học tự động trên trình duyệt.
 
 ---
 
