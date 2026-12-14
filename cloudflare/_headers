@@ -1,0 +1,25 @@
+/models/*.onnx
+  Content-Type: application/octet-stream
+  Cache-Control: public, max-age=3600
+
+/models/*.task
+  Content-Type: application/octet-stream
+  Cache-Control: public, max-age=86400
+
+/models/*.json
+  Content-Type: application/json; charset=utf-8
+  Cache-Control: no-cache, must-revalidate
+
+/assets/*
+  Cache-Control: public, max-age=604800
+
+/web/*.css
+  Cache-Control: no-cache, must-revalidate
+
+/web/*.js
+  Cache-Control: no-cache, must-revalidate
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), microphone=(), geolocation=()

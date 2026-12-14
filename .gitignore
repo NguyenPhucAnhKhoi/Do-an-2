@@ -20,3 +20,7 @@ Desktop.ini
 assets/synthetic/
 Data Set/
 *.zip
+
+# Cloudflare Pages build output
+dist/
+.wrangler/
