@@ -1,9 +1,7 @@
 name: Deploy to Cloudflare Pages
 
+# Đã chặn tự động chạy khi push — chỉ chạy thủ công khi bấm "Run workflow" trên GitHub Actions
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 concurrency:
