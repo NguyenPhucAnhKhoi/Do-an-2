@@ -86,20 +86,20 @@ class HandPoseSpec:
     roll_z: float = 0.0   # rotate in image plane (+ clockwise/right, - CCW/left, 180 down)
 
 
-# Reusable finger presets
+# Reusable finger presets calibrated to real MediaPipe human hands (assets/pose_sample/*.png)
 STRAIGHT = FingerPose(mcp=4, pip=4, dip=4, spread=0)
-FIST = FingerPose(mcp=95, pip=95, dip=55, spread=0)
-TIGHT_FIST = FingerPose(mcp=105, pip=100, dip=60, spread=0)
-HALF_CURL = FingerPose(mcp=50, pip=55, dip=45, spread=0)
-C_ARCH = FingerPose(mcp=35, pip=50, dip=45, spread=0)
-O_TOUCH = FingerPose(mcp=65, pip=65, dip=50, spread=0)
+FIST = FingerPose(mcp=82, pip=88, dip=48, spread=0)
+TIGHT_FIST = FingerPose(mcp=86, pip=92, dip=52, spread=0)
+HALF_CURL = FingerPose(mcp=45, pip=50, dip=40, spread=0)
+C_ARCH = FingerPose(mcp=24, pip=36, dip=30, spread=0)
+O_TOUCH = FingerPose(mcp=58, pip=60, dip=46, spread=0)
 
 
-# All 23 unaccented Vietnamese Sign Language (VSL) letter specifications
+# All 22 unaccented Vietnamese Sign Language (VSL) letter specifications
 VSL_POSE_SPECS: dict[str, HandPoseSpec] = {
     # A: Compact closed fist, thumb upright against side of index
     "A": HandPoseSpec(
-        thumb=ThumbPose(abduct=10, opp=10, mcp=5, ip=5),
+        thumb=ThumbPose(abduct=12, opp=10, mcp=6, ip=6),
         index=TIGHT_FIST,
         middle=TIGHT_FIST,
         ring=TIGHT_FIST,
@@ -113,14 +113,14 @@ VSL_POSE_SPECS: dict[str, HandPoseSpec] = {
         ring=FingerPose(2, 2, 2, spread=2),
         pinky=FingerPose(2, 2, 2, spread=4),
     ),
-    # C: Curved C-arch, palm 3/4 view
+    # C: Gentle curved C-arch, 4 fingers together, palm 3/4 view (matches assets/pose_sample/C.png)
     "C": HandPoseSpec(
-        thumb=ThumbPose(abduct=45, opp=35, mcp=20, ip=25),
+        thumb=ThumbPose(abduct=42, opp=32, mcp=16, ip=18),
         index=C_ARCH,
         middle=C_ARCH,
         ring=C_ARCH,
         pinky=C_ARCH,
-        yaw_y=-35,
+        yaw_y=-40,
     ),
     # D: Index straight UP; middle/ring/pinky curved touching thumb tip (O-ring)
     "D": HandPoseSpec(
@@ -131,33 +131,33 @@ VSL_POSE_SPECS: dict[str, HandPoseSpec] = {
         pinky=O_TOUCH,
         yaw_y=-25,
     ),
-    # E: All 4 fingers curled tightly (claw/fist), thumb tucked across lower palm underneath
+    # E: All 4 fingers curled tightly together in claw, thumb bent against lower-side palm (matches E.png)
     "E": HandPoseSpec(
-        thumb=ThumbPose(abduct=-52, opp=30, mcp=38, ip=30),
-        index=FingerPose(mcp=70, pip=95, dip=70, spread=-2),
-        middle=FingerPose(mcp=70, pip=95, dip=70, spread=0),
-        ring=FingerPose(mcp=70, pip=95, dip=70, spread=2),
-        pinky=FingerPose(mcp=70, pip=95, dip=70, spread=4),
+        thumb=ThumbPose(abduct=22, opp=32, mcp=28, ip=32),
+        index=FingerPose(mcp=54, pip=80, dip=58, spread=-2),
+        middle=FingerPose(mcp=54, pip=80, dip=58, spread=0),
+        ring=FingerPose(mcp=54, pip=80, dip=58, spread=2),
+        pinky=FingerPose(mcp=54, pip=80, dip=58, spread=4),
     ),
-    # G: Index pointing horizontally sideways, thumb parallel underneath, others curled
+    # G: Index pointing horizontally sideways, thumb tucked alongside/underneath, others curled (matches G.png)
     "G": HandPoseSpec(
-        thumb=ThumbPose(abduct=18, opp=25, mcp=10, ip=5),
+        thumb=ThumbPose(abduct=8, opp=28, mcp=18, ip=12),
         index=FingerPose(5, 5, 5, spread=0),
         middle=TIGHT_FIST,
         ring=TIGHT_FIST,
         pinky=TIGHT_FIST,
-        yaw_y=-20,
-        roll_z=90,
+        yaw_y=20,
+        roll_z=85,
     ),
-    # H: Index & middle extended in angled V (3/4 view), ring/pinky curled
+    # H: Index straight UP, middle bent strongly forward (~65 deg at MCP), ring/pinky curled (side 3/4 view)
     "H": HandPoseSpec(
         thumb=ThumbPose(abduct=-32, opp=32, mcp=28, ip=20),
-        index=FingerPose(5, 5, 5, spread=12),
-        middle=FingerPose(8, 5, 5, spread=-26),
+        index=FingerPose(5, 5, 5, spread=6),
+        middle=FingerPose(mcp=65, pip=8, dip=5, spread=-8),
         ring=TIGHT_FIST,
         pinky=TIGHT_FIST,
-        yaw_y=-35,
-        roll_z=15,
+        yaw_y=-45,
+        roll_z=10,
     ),
     # I: Pinky straight UP, index/middle/ring curled, thumb across front
     "I": HandPoseSpec(
@@ -167,14 +167,14 @@ VSL_POSE_SPECS: dict[str, HandPoseSpec] = {
         ring=TIGHT_FIST,
         pinky=FingerPose(3, 3, 3, spread=-4),
     ),
-    # K: Index straight UP, middle sticking out sideways (~75 deg), ring/pinky curled
+    # K: Index straight UP, middle sticking forward (~78 deg at MCP), thumb upright between them
     "K": HandPoseSpec(
-        thumb=ThumbPose(abduct=-18, opp=30, mcp=20, ip=15),
-        index=FingerPose(5, 5, 5, spread=8),
-        middle=FingerPose(mcp=20, pip=5, dip=5, spread=-65),
+        thumb=ThumbPose(abduct=20, opp=30, mcp=12, ip=8),
+        index=FingerPose(5, 5, 5, spread=6),
+        middle=FingerPose(mcp=78, pip=12, dip=5, spread=-10),
         ring=TIGHT_FIST,
         pinky=TIGHT_FIST,
-        yaw_y=-20,
+        yaw_y=-35,
     ),
     # L: Index straight UP, thumb extended straight sideways (90 deg L), others curled
     "L": HandPoseSpec(
@@ -213,45 +213,45 @@ VSL_POSE_SPECS: dict[str, HandPoseSpec] = {
         pinky=O_TOUCH,
         yaw_y=-40,
     ),
-    # P: Inverted K — index pointing diagonally down-left, middle pointing straight down
+    # P: Index pointing horizontally sideways, middle pointing straight down (~75 deg MCP flex) (matches P.png)
     "P": HandPoseSpec(
-        thumb=ThumbPose(abduct=-10, opp=30, mcp=20, ip=15),
-        index=FingerPose(5, 5, 5, spread=20),
-        middle=FingerPose(mcp=25, pip=5, dip=5, spread=-45),
-        ring=TIGHT_FIST,
-        pinky=TIGHT_FIST,
-        yaw_y=-20,
-        roll_z=-135,
-    ),
-    # Q: Pointing DOWN, index & thumb curved downward toward each other (inverted C-pinch)
-    "Q": HandPoseSpec(
-        thumb=ThumbPose(abduct=35, opp=35, mcp=25, ip=30),
-        index=FingerPose(mcp=35, pip=55, dip=45, spread=0),
-        middle=TIGHT_FIST,
+        thumb=ThumbPose(abduct=15, opp=30, mcp=15, ip=12),
+        index=FingerPose(5, 5, 5, spread=4),
+        middle=FingerPose(mcp=75, pip=10, dip=5, spread=-8),
         ring=TIGHT_FIST,
         pinky=TIGHT_FIST,
         yaw_y=-30,
-        roll_z=165,
-    ),
-    # R: Index & middle extended horizontally together pointing sideways (left), others curled
-    "R": HandPoseSpec(
-        thumb=ThumbPose(abduct=-35, opp=30, mcp=25, ip=20),
-        index=FingerPose(5, 5, 5, spread=-3),
-        middle=FingerPose(8, 5, 5, spread=3),
-        ring=TIGHT_FIST,
-        pinky=TIGHT_FIST,
-        yaw_y=20,
         roll_z=-90,
     ),
-    # S (VSL): Horizontal beak/pinch — index curved over extended thumb pointing right
-    "S": HandPoseSpec(
-        thumb=ThumbPose(abduct=55, opp=25, mcp=10, ip=10),
-        index=FingerPose(mcp=45, pip=55, dip=35, spread=8),
+    # Q: Pointing DOWN-SIDEWAYS, index & thumb curved downward toward each other (matches Q.png)
+    "Q": HandPoseSpec(
+        thumb=ThumbPose(abduct=32, opp=32, mcp=20, ip=22),
+        index=FingerPose(mcp=30, pip=48, dip=40, spread=0),
         middle=TIGHT_FIST,
         ring=TIGHT_FIST,
         pinky=TIGHT_FIST,
-        yaw_y=-30,
-        roll_z=25,
+        yaw_y=-25,
+        roll_z=-120,
+    ),
+    # R: Index & middle extended horizontally together pointing sideways, others curled (matches R.png)
+    "R": HandPoseSpec(
+        thumb=ThumbPose(abduct=-35, opp=30, mcp=25, ip=20),
+        index=FingerPose(5, 5, 5, spread=-2),
+        middle=FingerPose(6, 5, 5, spread=2),
+        ring=TIGHT_FIST,
+        pinky=TIGHT_FIST,
+        yaw_y=25,
+        roll_z=-90,
+    ),
+    # S (VSL): Horizontal beak/pinch — index arched down touching straight extended thumb (matches S.png)
+    "S": HandPoseSpec(
+        thumb=ThumbPose(abduct=52, opp=20, mcp=6, ip=6),
+        index=FingerPose(mcp=42, pip=55, dip=38, spread=6),
+        middle=TIGHT_FIST,
+        ring=TIGHT_FIST,
+        pinky=TIGHT_FIST,
+        yaw_y=-25,
+        roll_z=-85,
     ),
     # T (VSL): OK sign — index & thumb tips touching in a circle; middle, ring, pinky straight UP
     "T": HandPoseSpec(
@@ -326,28 +326,39 @@ def _finger_chain(anchor: np.ndarray, lengths: tuple[float, float, float], pose:
 
 
 def _thumb_chain(anchor: np.ndarray, lengths: tuple[float, float, float], pose: ThumbPose) -> list[np.ndarray]:
-    """Build 4 points [CMC, MCP, IP, TIP] for the thumb."""
-    ab = np.deg2rad(pose.abduct)
+    """Build 4 points [CMC, MCP, IP, TIP] for the thumb with realistic radial metacarpal anchor.
+
+    In real anatomy, the thumb metacarpal (CMC -> MCP) always angles outward along the radial
+    edge of the palm (abduct >= ~12 deg), and folding the thumb across the palm happens at MCP/IP.
+    """
+    if pose.abduct < 12.0:
+        cmc_abduct = max(12.0, 26.0 + pose.abduct * 0.25)
+        extra_tuck = 12.0 - pose.abduct
+    else:
+        cmc_abduct = pose.abduct
+        extra_tuck = 0.0
+
+    ab = np.deg2rad(cmc_abduct)
     op = np.deg2rad(pose.opp)
 
-    # Initial CMC->MCP direction: from -Y rotated by abduct toward +X, lifted by opp toward -Z
+    # Initial CMC->MCP direction: from -Y rotated outward toward +X, lifted by opp toward -Z
     base_xy = np.array([np.sin(ab), -np.cos(ab), 0.0], dtype=np.float32)
     dir1 = np.cos(op) * base_xy + np.sin(op) * np.array([0.0, 0.0, -1.0], dtype=np.float32)
     dir1 /= max(float(np.linalg.norm(dir1)), 1e-6)
 
-    # Inward bend axis curls thumb toward -X (across palm) and slightly toward -Z
-    inward = np.array([-0.85, -0.25, -0.45], dtype=np.float32)
+    # Inward bend axis folds thumb across the palm toward -X and slightly forward (-Z)
+    inward = np.array([-0.92, -0.15, -0.35], dtype=np.float32)
     inward /= float(np.linalg.norm(inward))
 
     p_cmc = anchor.copy()
     p_mcp = p_cmc + lengths[0] * dir1
 
-    b1 = np.deg2rad(pose.mcp)
+    b1 = np.deg2rad(min(105.0, pose.mcp + extra_tuck * 0.85))
     dir2 = np.cos(b1) * dir1 + np.sin(b1) * inward
     dir2 /= max(float(np.linalg.norm(dir2)), 1e-6)
     p_ip = p_mcp + lengths[1] * dir2
 
-    b2 = np.deg2rad(pose.ip)
+    b2 = np.deg2rad(min(95.0, pose.ip + extra_tuck * 0.65))
     dir3 = np.cos(b2) * dir2 + np.sin(b2) * inward
     dir3 /= max(float(np.linalg.norm(dir3)), 1e-6)
     p_tip = p_ip + lengths[2] * dir3
@@ -388,9 +399,16 @@ def synthesize_pose_coords(
         )
 
     pts = [np.zeros(3, dtype=np.float32)]  # 0: wrist
+    f_index = jitter_finger(spec.index)
+    f_middle = jitter_finger(spec.middle)
+    # Cover natural narrow-to-wide V spreads (+-11 deg to +-26 deg) when randomized
+    if label == "V" and rng is not None and pose_jitter_deg > 0.0:
+        v_sp = float(rng.uniform(11.0, 26.0))
+        f_index = FingerPose(f_index.mcp, f_index.pip, f_index.dip, spread=v_sp)
+        f_middle = FingerPose(f_middle.mcp, f_middle.pip, f_middle.dip, spread=-v_sp)
     pts.extend(_thumb_chain(PALM_ANCHORS["thumb"], FINGER_LENGTHS["thumb"], jitter_thumb(spec.thumb)))
-    pts.extend(_finger_chain(PALM_ANCHORS["index"], FINGER_LENGTHS["index"], jitter_finger(spec.index)))
-    pts.extend(_finger_chain(PALM_ANCHORS["middle"], FINGER_LENGTHS["middle"], jitter_finger(spec.middle)))
+    pts.extend(_finger_chain(PALM_ANCHORS["index"], FINGER_LENGTHS["index"], f_index))
+    pts.extend(_finger_chain(PALM_ANCHORS["middle"], FINGER_LENGTHS["middle"], f_middle))
     pts.extend(_finger_chain(PALM_ANCHORS["ring"], FINGER_LENGTHS["ring"], jitter_finger(spec.ring)))
     pts.extend(_finger_chain(PALM_ANCHORS["pinky"], FINGER_LENGTHS["pinky"], jitter_finger(spec.pinky)))
 
@@ -411,7 +429,7 @@ def synthesize_pose_coords(
     return coords
 
 
-# Non-VSL negative poses (explicitly outside the 22 VSL letters) for UNKNOWN class
+# Non-VSL negative poses (explicitly outside the 22 VSL letters + near-miss hard negatives)
 UNKNOWN_POSE_SPECS: list[HandPoseSpec] = [
     # 1. Open 5-finger splayed hand (waving / "5")
     HandPoseSpec(
@@ -421,7 +439,39 @@ UNKNOWN_POSE_SPECS: list[HandPoseSpec] = [
         ring=FingerPose(4, 4, 4, spread=-10),
         pinky=FingerPose(4, 4, 4, spread=-24),
     ),
-    # 2. 4 fingers wide splayed (thumb tucked, unlike tight B)
+    # 2. Near-miss B: 4 fingers straight & together, thumb sticking OUT medium (salute / stop)
+    HandPoseSpec(
+        thumb=ThumbPose(abduct=42, opp=10, mcp=4, ip=4),
+        index=FingerPose(2, 2, 2, spread=-2),
+        middle=FingerPose(2, 2, 2, spread=0),
+        ring=FingerPose(2, 2, 2, spread=2),
+        pinky=FingerPose(2, 2, 2, spread=4),
+    ),
+    # 3. Near-miss B: 4 fingers straight & together, thumb sticking OUT wide
+    HandPoseSpec(
+        thumb=ThumbPose(abduct=64, opp=10, mcp=4, ip=4),
+        index=FingerPose(2, 2, 2, spread=-2),
+        middle=FingerPose(2, 2, 2, spread=0),
+        ring=FingerPose(2, 2, 2, spread=2),
+        pinky=FingerPose(2, 2, 2, spread=4),
+    ),
+    # 4. Near-miss B: 4 fingers straight & together, thumb upright/open alongside index (not folded in)
+    HandPoseSpec(
+        thumb=ThumbPose(abduct=24, opp=8, mcp=5, ip=5),
+        index=FingerPose(2, 2, 2, spread=-2),
+        middle=FingerPose(2, 2, 2, spread=0),
+        ring=FingerPose(2, 2, 2, spread=2),
+        pinky=FingerPose(2, 2, 2, spread=4),
+    ),
+    # 5. Near-miss B: 4 fingers slightly parted + thumb sticking out
+    HandPoseSpec(
+        thumb=ThumbPose(abduct=48, opp=12, mcp=5, ip=5),
+        index=FingerPose(3, 3, 3, spread=8),
+        middle=FingerPose(3, 3, 3, spread=2),
+        ring=FingerPose(3, 3, 3, spread=-4),
+        pinky=FingerPose(3, 3, 3, spread=-10),
+    ),
+    # 6. 4 fingers wide splayed (thumb tucked, unlike tight B)
     HandPoseSpec(
         thumb=ThumbPose(abduct=-42, opp=25, mcp=25, ip=20),
         index=FingerPose(4, 4, 4, spread=20),
@@ -429,7 +479,23 @@ UNKNOWN_POSE_SPECS: list[HandPoseSpec] = [
         ring=FingerPose(4, 4, 4, spread=-10),
         pinky=FingerPose(4, 4, 4, spread=-26),
     ),
-    # 3. W / Number 3 (index + middle + ring up & spread, pinky+thumb curled)
+    # 7. Near-miss B/W: 3 fingers (index + middle + ring) straight UP together, pinky curled
+    HandPoseSpec(
+        thumb=ThumbPose(abduct=-35, opp=32, mcp=28, ip=22),
+        index=FingerPose(3, 3, 3, spread=2),
+        middle=FingerPose(3, 3, 3, spread=0),
+        ring=FingerPose(3, 3, 3, spread=-2),
+        pinky=TIGHT_FIST,
+    ),
+    # 8. Near-miss B: index + middle + ring + thumb up, pinky curled
+    HandPoseSpec(
+        thumb=ThumbPose(abduct=55, opp=12, mcp=5, ip=5),
+        index=FingerPose(3, 3, 3, spread=6),
+        middle=FingerPose(3, 3, 3, spread=0),
+        ring=FingerPose(3, 3, 3, spread=-6),
+        pinky=TIGHT_FIST,
+    ),
+    # 9. W / Number 3 (index + middle + ring up & spread, pinky+thumb curled)
     HandPoseSpec(
         thumb=ThumbPose(abduct=-35, opp=35, mcp=30, ip=25),
         index=FingerPose(4, 4, 4, spread=18),
@@ -437,15 +503,63 @@ UNKNOWN_POSE_SPECS: list[HandPoseSpec] = [
         ring=FingerPose(4, 4, 4, spread=-18),
         pinky=TIGHT_FIST,
     ),
-    # 4. Rock-on / Spider-Man (index + pinky up, middle + ring curled)
+    # 10. Near-miss A/E: Closed fist with thumb sticking OUT sideways (hitchhiker / loose thumb)
     HandPoseSpec(
-        thumb=ThumbPose(abduct=55, opp=15, mcp=10, ip=10),
+        thumb=ThumbPose(abduct=68, opp=10, mcp=4, ip=4),
+        index=TIGHT_FIST,
+        middle=TIGHT_FIST,
+        ring=TIGHT_FIST,
+        pinky=TIGHT_FIST,
+    ),
+    # 11. Near-miss A/E: Closed fist with thumb sticking out 45 deg
+    HandPoseSpec(
+        thumb=ThumbPose(abduct=46, opp=12, mcp=6, ip=6),
+        index=TIGHT_FIST,
+        middle=TIGHT_FIST,
+        ring=TIGHT_FIST,
+        pinky=TIGHT_FIST,
+    ),
+    # 12. Near-miss U/V/L: Peace sign (V) WITH thumb sticking out (German 3)
+    HandPoseSpec(
+        thumb=ThumbPose(abduct=62, opp=12, mcp=5, ip=5),
+        index=FingerPose(3, 3, 3, spread=14),
+        middle=FingerPose(3, 3, 3, spread=-14),
+        ring=TIGHT_FIST,
+        pinky=TIGHT_FIST,
+    ),
+    # 13. Near-miss U/L: Index + middle together UP WITH thumb sticking out sideways
+    HandPoseSpec(
+        thumb=ThumbPose(abduct=68, opp=10, mcp=5, ip=5),
+        index=FingerPose(3, 3, 3, spread=-2),
+        middle=FingerPose(3, 3, 3, spread=2),
+        ring=TIGHT_FIST,
+        pinky=TIGHT_FIST,
+    ),
+    # 14. Near-miss D/L: Index straight up, thumb out at awkward mid-angle (45 deg), others curled
+    HandPoseSpec(
+        thumb=ThumbPose(abduct=42, opp=18, mcp=8, ip=8),
+        index=FingerPose(3, 3, 3, spread=0),
+        middle=TIGHT_FIST,
+        ring=TIGHT_FIST,
+        pinky=TIGHT_FIST,
+    ),
+    # 15. Near-miss T/B: Index curled loosely (not touching thumb), middle/ring/pinky up, thumb out
+    HandPoseSpec(
+        thumb=ThumbPose(abduct=52, opp=15, mcp=8, ip=8),
+        index=TIGHT_FIST,
+        middle=FingerPose(4, 4, 4, spread=4),
+        ring=FingerPose(4, 4, 4, spread=-2),
+        pinky=FingerPose(4, 4, 4, spread=-8),
+    ),
+    # 16. Rock-on / Spider-Man / ILY (thumb + index + pinky up, middle + ring curled)
+    HandPoseSpec(
+        thumb=ThumbPose(abduct=62, opp=12, mcp=6, ip=6),
         index=FingerPose(4, 4, 4, spread=12),
         middle=TIGHT_FIST,
         ring=TIGHT_FIST,
         pinky=FingerPose(4, 4, 4, spread=-18),
     ),
-    # 5. Rock-on with thumb tucked
+    # 17. Rock-on with thumb tucked
     HandPoseSpec(
         thumb=ThumbPose(abduct=-32, opp=30, mcp=28, ip=20),
         index=FingerPose(4, 4, 4, spread=10),
@@ -453,16 +567,16 @@ UNKNOWN_POSE_SPECS: list[HandPoseSpec] = [
         ring=TIGHT_FIST,
         pinky=FingerPose(4, 4, 4, spread=-16),
     ),
-    # 6. Relaxed natural resting hand (gentle half-curl, open spread)
+    # 18. Wide-splayed open relaxed hand (clearly distinct from closed-finger C-arch)
     HandPoseSpec(
-        thumb=ThumbPose(abduct=40, opp=28, mcp=18, ip=18),
-        index=FingerPose(28, 32, 22, spread=10),
-        middle=FingerPose(30, 35, 24, spread=2),
-        ring=FingerPose(32, 36, 25, spread=-8),
-        pinky=FingerPose(34, 38, 26, spread=-16),
-        pitch_x=15,
+        thumb=ThumbPose(abduct=68, opp=16, mcp=8, ip=8),
+        index=FingerPose(14, 16, 12, spread=24),
+        middle=FingerPose(14, 16, 12, spread=6),
+        ring=FingerPose(14, 16, 12, spread=-12),
+        pinky=FingerPose(14, 16, 12, spread=-28),
+        pitch_x=10,
     ),
-    # 7. Sideways open flat hand (stop / wave tilted)
+    # 19. Sideways open flat hand (stop / wave tilted)
     HandPoseSpec(
         thumb=ThumbPose(abduct=62, opp=12, mcp=6, ip=6),
         index=FingerPose(4, 4, 4, spread=14),
@@ -471,7 +585,7 @@ UNKNOWN_POSE_SPECS: list[HandPoseSpec] = [
         pinky=FingerPose(4, 4, 4, spread=-20),
         roll_z=75,
     ),
-    # 8. Thumbs-up sideways (horizontal fist with thumb straight up)
+    # 20. Thumbs-up sideways (horizontal fist with thumb straight up)
     HandPoseSpec(
         thumb=ThumbPose(abduct=72, opp=10, mcp=5, ip=5),
         index=TIGHT_FIST,
@@ -480,7 +594,7 @@ UNKNOWN_POSE_SPECS: list[HandPoseSpec] = [
         pinky=TIGHT_FIST,
         roll_z=-85,
     ),
-    # 9. Middle finger only extended
+    # 21. Middle finger only extended
     HandPoseSpec(
         thumb=ThumbPose(abduct=-30, opp=30, mcp=25, ip=20),
         index=TIGHT_FIST,
@@ -488,7 +602,7 @@ UNKNOWN_POSE_SPECS: list[HandPoseSpec] = [
         ring=TIGHT_FIST,
         pinky=TIGHT_FIST,
     ),
-    # 10. Ring + pinky up only
+    # 22. Ring + pinky up only
     HandPoseSpec(
         thumb=ThumbPose(abduct=-25, opp=35, mcp=25, ip=20),
         index=TIGHT_FIST,
@@ -496,15 +610,15 @@ UNKNOWN_POSE_SPECS: list[HandPoseSpec] = [
         ring=FingerPose(4, 4, 4, spread=5),
         pinky=FingerPose(4, 4, 4, spread=-12),
     ),
-    # 11. Claw / spread fingers curved forward
+    # 23. Wide-splayed claw (wide finger gaps, clearly distinct from tight C and tight E)
     HandPoseSpec(
-        thumb=ThumbPose(abduct=60, opp=45, mcp=25, ip=30),
-        index=FingerPose(30, 55, 45, spread=18),
-        middle=FingerPose(30, 55, 45, spread=4),
-        ring=FingerPose(30, 55, 45, spread=-10),
-        pinky=FingerPose(30, 55, 45, spread=-22),
+        thumb=ThumbPose(abduct=72, opp=25, mcp=10, ip=12),
+        index=FingerPose(26, 48, 42, spread=26),
+        middle=FingerPose(26, 48, 42, spread=8),
+        ring=FingerPose(26, 48, 42, spread=-12),
+        pinky=FingerPose(26, 48, 42, spread=-28),
     ),
-    # 12. Upside-down open hand (5 fingers pointing down)
+    # 24. Upside-down open hand (5 fingers pointing down)
     HandPoseSpec(
         thumb=ThumbPose(abduct=60, opp=12, mcp=8, ip=8),
         index=FingerPose(5, 5, 5, spread=14),
@@ -512,6 +626,22 @@ UNKNOWN_POSE_SPECS: list[HandPoseSpec] = [
         ring=FingerPose(5, 5, 5, spread=-8),
         pinky=FingerPose(5, 5, 5, spread=-18),
         roll_z=175,
+    ),
+    # 25. Wide-splayed open-thumb half-open hand (distinct from C and E)
+    HandPoseSpec(
+        thumb=ThumbPose(abduct=72, opp=12, mcp=6, ip=6),
+        index=FingerPose(42, 48, 36, spread=22),
+        middle=FingerPose(42, 48, 36, spread=6),
+        ring=FingerPose(42, 48, 36, spread=-10),
+        pinky=FingerPose(42, 48, 36, spread=-24),
+    ),
+    # 26. Pinky + index + middle up, ring curled (missing ring finger)
+    HandPoseSpec(
+        thumb=ThumbPose(abduct=-30, opp=30, mcp=25, ip=20),
+        index=FingerPose(4, 4, 4, spread=8),
+        middle=FingerPose(4, 4, 4, spread=0),
+        ring=TIGHT_FIST,
+        pinky=FingerPose(4, 4, 4, spread=-16),
     ),
 ]
 

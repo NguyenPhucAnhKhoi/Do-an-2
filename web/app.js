@@ -3,7 +3,7 @@
  * Strict Sign-Only Flow (no physical A-Y keyboard typing substitute):
  *   Phase 1: Hướng dẫn từng chữ + Khung Webcam thực hành trực tiếp kế bên
  *   Phase 2: Luyện tập (practiceTokens có ảnh gợi ý & sơ đồ 5 ngón)
- *   Phase 3: Kiểm tra (examTokens khác bài luyện, ẩn gợi ý, có đồng hồ đếm ngược, đạt >= 85%)
+ *   Phase 3: Kiểm tra (examTokens khác bài luyện, có đồng hồ đếm ngược, 3 mức Dễ / Trung bình / Khó)
  *
  * Integration hook for real MediaPipe + ONNX backend:
  *   window.onSignPrediction(label, confidence, oodRatio)
@@ -17,7 +17,7 @@ import {
   VSL_LETTERS,
   textToVslTokens,
 } from "./curriculum.js";
-import { VslAiEngine } from "./ai-engine.js";
+import { OOD_MAX_RATIO, VslAiEngine } from "./ai-engine.js";
 
 const STORAGE_KEY = "signtype_vsl_v2";
 const RING_CIRCUMFERENCE = 2 * Math.PI * 18;
@@ -94,8 +94,8 @@ const STAGE_COLORS = {
 
 const STAGE_SHORT_TITLES = {
   1: "Khởi động bàn tay",
-  2: "Kiểm soát ngón tay",
-  3: "Xoay trục cổ tay",
+  2: "Hình ngón & Hai ngón",
+  3: "Chạm ngón & Xoay tay",
   4: "Chinh phục 22 chữ",
 };
 
@@ -188,6 +188,7 @@ function loadSaved() {
       const parsed = JSON.parse(raw);
       return {
         theme: parsed.theme || "dark",
+        accent: parsed.accent || "emerald",
         completed: parsed.completed || {},
         letters: parsed.letters || {},
         lastLessonId: parsed.lastLessonId || null,
@@ -199,6 +200,7 @@ function loadSaved() {
   } catch (_) {}
   return {
     theme: "dark",
+    accent: "emerald",
     completed: {},
     letters: {},
     lastLessonId: null,
@@ -244,6 +246,10 @@ const $ = (id) => document.getElementById(id);
 
 const el = {
   bgAura: $("bgAura"),
+  fxLayer: $("fxLayer"),
+  accentPicker: $("accentPicker"),
+  accentTriggerBtn: $("accentTriggerBtn"),
+  accentPopover: $("accentPopover"),
   navSegment: $("navSegment"),
   navIndicator: $("navIndicator"),
   navBtns: document.querySelectorAll(".seg-btn"),
@@ -254,6 +260,9 @@ const el = {
   toggleThemeBtn: $("toggleThemeBtn"),
   headerProgressBadge: $("headerProgressBadge"),
 
+  lessonDropdown: $("lessonDropdown"),
+  lessonTrigger: $("lessonTrigger"),
+  lessonMenu: $("lessonMenu"),
   stageTag: $("stageTag"),
   lessonTitle: $("lessonTitle"),
   phaseStepper: $("phaseStepper"),
@@ -360,6 +369,26 @@ const el = {
   spellerContextRightHost: $("spellerContextRightHost"),
   spellerDrillHost: $("spellerDrillHost"),
 
+  liveTranscriptCard: $("liveTranscriptCard"),
+  liveAutoAppendBtn: $("liveAutoAppendBtn"),
+  liveAutoAppendLabel: $("liveAutoAppendLabel"),
+  liveOutputBox: $("liveOutputBox"),
+  liveTranscript: $("liveTranscript"),
+  liveHoldFill: $("liveHoldFill"),
+  liveSpaceBtn: $("liveSpaceBtn"),
+  liveBackBtn: $("liveBackBtn"),
+  liveClearBtn: $("liveClearBtn"),
+  liveCopyBtn: $("liveCopyBtn"),
+  liveCopyLabel: $("liveCopyLabel"),
+  liveLetterBox: $("liveLetterBox"),
+  liveBigLetter: $("liveBigLetter"),
+  liveBigConf: $("liveBigConf"),
+  liveRefImg: $("liveRefImg"),
+  liveRefEmpty: $("liveRefEmpty"),
+  liveStatusPill: $("liveStatusPill"),
+  liveTop3List: $("liveTop3List"),
+  liveCamSlot: $("liveCamSlot"),
+
   resultModal: $("resultModal"),
   resLessonTag: $("resLessonTag"),
   resHeadline: $("resHeadline"),
@@ -381,11 +410,152 @@ const el = {
 
 const aiEngine = new VslAiEngine();
 
-// ==================== Theme ====================
+// ==================== Theme & Live Brand Accent ====================
+function syncDynamicFavicon() {
+  const link = document.getElementById("dynamicFavicon") || document.querySelector('link[rel="icon"]');
+  if (!link) return;
+  const root = document.documentElement;
+  const cs = getComputedStyle(root);
+  const isLight = root.getAttribute("data-theme") === "light";
+  const accent = cs.getPropertyValue("--accent").trim() || "#10e880";
+  const ink = cs.getPropertyValue("--accent-ink").trim() || (isLight ? "#ffffff" : "#080b12");
+  const gradExpr = cs.getPropertyValue(isLight ? "--brand-grad-light" : "--brand-grad-dark").trim();
+  const hexStops = gradExpr ? gradExpr.match(/#[0-9a-f]{6}/gi) : null;
+  const stops = hexStops && hexStops.length >= 2 ? hexStops : [accent, accent];
+  const stopTags = stops
+    .map((c, idx) => {
+      const pct = stops.length === 1 ? 0 : Math.round((idx / (stops.length - 1)) * 100);
+      return `<stop offset="${pct}%" stop-color="${c}"/>`;
+    })
+    .join("");
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">` +
+    `<defs><linearGradient id="bg" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">${stopTags}</linearGradient></defs>` +
+    `<rect width="32" height="32" rx="9" fill="url(#bg)"/>` +
+    `<path d="M11.6 15.6V8.8a1.55 1.55 0 0 1 3.1 0v5.5h.4V7.4a1.55 1.55 0 0 1 3.1 0v6.9h.4V9.3a1.55 1.55 0 0 1 3.1 0v7.2h.4v-3.2a1.45 1.45 0 0 1 2.9 0v5.9c0 4-3.1 7.1-7.2 7.1h-2c-2.9 0-5.3-1.6-6.6-4.2l-2.1-4.1a1.55 1.55 0 0 1 2.65-1.6l1.85 2.2Z" fill="${ink}"/>` +
+    `</svg>`;
+  link.type = "image/svg+xml";
+  link.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
 function applyTheme(theme) {
   document.documentElement.setAttribute("data-theme", theme);
   state.saved.theme = theme;
   persist();
+  syncDynamicFavicon();
+}
+
+const VALID_ACCENTS = new Set([
+  "emerald",
+  "cyan",
+  "cobalt",
+  "violet",
+  "navy",
+  "crimson",
+  "magenta",
+  "orange",
+  "yellow",
+  "sakura",
+  "cyber",
+  "aurora",
+  "royal",
+  "oceanic",
+  "holo",
+  "solaris",
+  "tropical",
+  "ruby",
+  "titanium",
+  "nebula",
+]);
+
+function applyAccent(accent, { burstEl = null } = {}) {
+  const safe = VALID_ACCENTS.has(accent) ? accent : "emerald";
+  document.documentElement.setAttribute("data-accent", safe);
+  state.saved.accent = safe;
+  persist();
+  syncDynamicFavicon();
+  el.accentPopover?.querySelectorAll(".accent-opt").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.accent === safe);
+  });
+  if (burstEl) spawnHitBurst(burstEl, { count: 10 });
+}
+
+// ==================== Kinetic FX Engine (Sparks, Floaters, Confetti, Counters) ====================
+function triggerElAnim(node, cls) {
+  if (!node) return;
+  node.classList.remove(cls);
+  void node.offsetWidth;
+  node.classList.add(cls);
+}
+
+function spawnHitBurst(anchorEl, { count = 9, floatText = "", color = null } = {}) {
+  if (!el.fxLayer || !anchorEl) return;
+  const rect = anchorEl.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return;
+  const cx = rect.left + rect.width * 0.5;
+  const cy = rect.top + rect.height * 0.5;
+
+  for (let i = 0; i < count; i += 1) {
+    const spark = document.createElement("span");
+    spark.className = "fx-spark";
+    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+    const dist = 26 + Math.random() * 34;
+    spark.style.left = `${cx}px`;
+    spark.style.top = `${cy}px`;
+    spark.style.setProperty("--dx", `${(Math.cos(angle) * dist).toFixed(1)}px`);
+    spark.style.setProperty("--dy", `${(Math.sin(angle) * dist).toFixed(1)}px`);
+    spark.style.setProperty("--sz", `${(4 + Math.random() * 3.5).toFixed(1)}px`);
+    if (color) spark.style.setProperty("--col", color);
+    el.fxLayer.appendChild(spark);
+    setTimeout(() => spark.remove(), 600);
+  }
+
+  if (floatText) {
+    const floater = document.createElement("span");
+    floater.className = "fx-float";
+    floater.textContent = floatText;
+    floater.style.left = `${cx}px`;
+    floater.style.top = `${Math.max(24, rect.top - 4)}px`;
+    if (color) floater.style.setProperty("--col", color);
+    el.fxLayer.appendChild(floater);
+    setTimeout(() => floater.remove(), 760);
+  }
+}
+
+function spawnConfetti(count = 28) {
+  if (!el.fxLayer) return;
+  const colors = ["var(--accent)", "var(--warm)", "var(--blue)", "#e879f9", "#f5f3ee"];
+  const cx = window.innerWidth * 0.5;
+  const cy = window.innerHeight * 0.34;
+  for (let i = 0; i < count; i += 1) {
+    const piece = document.createElement("span");
+    piece.className = "fx-confetti";
+    const spreadX = (Math.random() - 0.5) * Math.min(540, window.innerWidth * 0.72);
+    const fallY = 180 + Math.random() * 240;
+    const rot = (Math.random() > 0.5 ? 1 : -1) * (320 + Math.random() * 380);
+    piece.style.left = `${cx + (Math.random() - 0.5) * 140}px`;
+    piece.style.top = `${cy + (Math.random() - 0.5) * 40}px`;
+    piece.style.setProperty("--dx", `${spreadX.toFixed(0)}px`);
+    piece.style.setProperty("--dy", `${fallY.toFixed(0)}px`);
+    piece.style.setProperty("--rot", `${rot.toFixed(0)}deg`);
+    piece.style.setProperty("--dur", `${(1.1 + Math.random() * 0.65).toFixed(2)}s`);
+    piece.style.setProperty("--col", colors[i % colors.length]);
+    el.fxLayer.appendChild(piece);
+    setTimeout(() => piece.remove(), 1850);
+  }
+}
+
+function animateCounter(node, targetVal, { suffix = "", duration = 460 } = {}) {
+  if (!node) return;
+  const start = performance.now();
+  const to = Math.max(0, Math.round(targetVal));
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - t, 3);
+    node.textContent = `${Math.round(to * eased)}${suffix}`;
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 
 // ==================== Exam Countdown Timer ====================
@@ -475,11 +645,24 @@ function loadLesson(lesson, { startPhase = null, guideIdx = 0, keepMount = false
   const isCustom = !lesson.id;
   el.phaseStepper.classList.toggle("hidden", isCustom);
 
-  el.stageTag.textContent = lesson.num
-    ? `${lesson.stageCode} • BÀI ${lesson.num}`
-    : lesson.stageCode || "LUYỆN TÙY CHỈNH";
-  el.lessonTitle.textContent = lesson.title;
-  el.lessonTitle.title = lesson.title;
+  const shortLessonLabel =
+    lesson.newLetters && lesson.newLetters.length > 0
+      ? lesson.newLetters.length === 1
+        ? `Chữ ${lesson.newLetters[0]}`
+        : lesson.newLetters.join(" – ")
+      : lesson.id === "s4-l11"
+      ? "Ghép câu"
+      : lesson.id === "s4-l12"
+      ? "22 chữ"
+      : lesson.title;
+
+  el.stageTag.textContent = lesson.num ? `BÀI ${lesson.num}` : "TÙY CHỈNH";
+  el.lessonTitle.textContent = shortLessonLabel;
+  const fullTooltip = lesson.num
+    ? `${lesson.stageCode} · Bài ${lesson.num}: ${lesson.title}`
+    : lesson.title;
+  if (el.lessonTrigger) el.lessonTrigger.title = fullTooltip;
+  renderLessonDropdownMenu();
   el.resultModal.classList.add("hidden");
 
   if (lesson.id) {
@@ -516,6 +699,7 @@ function positionPhaseIndicator({ immediate = false } = {}) {
   if (immediate) indicator.classList.add("no-anim");
   indicator.style.width = `${activeBtn.offsetWidth}px`;
   indicator.style.transform = `translate3d(${activeBtn.offsetLeft}px, 0, 0)`;
+  indicator.classList.toggle("is-practice", activeBtn.dataset.phase === "practice");
   indicator.classList.toggle("is-exam", activeBtn.dataset.phase === "exam");
   indicator.style.opacity = "1";
   if (immediate) {
@@ -728,6 +912,8 @@ function renderGuideStep() {
   el.guideImg.src = info.pose;
   el.guideImg.alt = `Hướng dẫn ký hiệu chữ ${letter}`;
   el.guideLetterChip.textContent = letter;
+  triggerElAnim(el.guideImg, "pose-morph");
+  triggerElAnim(el.guideLetterChip, "is-pop");
   el.guideStepKicker.textContent =
     state.lesson.newLetters && state.lesson.newLetters.length > 0
       ? `HƯỚNG DẪN CHỮ MỚI · ${state.guideIdx + 1} / ${total}`
@@ -868,9 +1054,14 @@ function updateTargetBlueprint(previewLetter = null) {
   const diff = getExamDiff();
   const hideClues = state.phase === "exam" && !previewLetter && diff.hideFingers;
 
+  const prevShownLetter = el.bigTargetLetter.textContent;
   el.bigTargetLetter.textContent = letter;
   el.poseImg.src = info.pose;
   el.poseImg.alt = `Dáng tay chữ ${letter}`;
+  if (prevShownLetter !== letter) {
+    triggerElAnim(el.poseImg, "pose-morph");
+    triggerElAnim(el.bigTargetLetter, "is-pop");
+  }
   el.poseWristTag.textContent = hideClues
     ? `KIỂM TRA MỨC ${diff.label.toUpperCase()} · ẨN GỢI Ý`
     : `CỔ TAY: ${info.wrist.toUpperCase()} · ${info.group.toUpperCase()}`;
@@ -993,7 +1184,7 @@ function handleSignPrediction(label, confidence = 0.96, oodRatio = 0.65) {
   // Phase 1 Guide live practice beside camera
   if (state.phase === "guide") {
     const targetGuide = state.guideLetters[state.guideIdx];
-    if (!label || label === "UNKNOWN" || oodRatio > 1.25) {
+    if (!label || label === "UNKNOWN" || oodRatio > OOD_MAX_RATIO) {
       setLockRing(
         confidence,
         "?",
@@ -1009,6 +1200,7 @@ function handleSignPrediction(label, confidence = 0.96, oodRatio = 0.65) {
       if (newlyUnlocked) {
         sfxHit(5);
         renderGuideStep();
+        spawnHitBurst(el.guideTryPill, { count: 12, floatText: `✓ Chuẩn ${label}!` });
       }
       setLockRing(
         confidence,
@@ -1035,7 +1227,7 @@ function handleSignPrediction(label, confidence = 0.96, oodRatio = 0.65) {
   const target = getTarget();
   if (!target) return;
 
-  if (!label || label === "UNKNOWN" || oodRatio > 1.25) {
+  if (!label || label === "UNKNOWN" || oodRatio > OOD_MAX_RATIO) {
     setLockRing(
       confidence,
       "?",
@@ -1080,6 +1272,16 @@ function handleSignPrediction(label, confidence = 0.96, oodRatio = 0.65) {
 
     sfxHit(state.combo);
     flashRibbon("hit");
+    triggerElAnim(el.statCombo, "is-pop");
+    if (doneGlyph) {
+      const comboBadge =
+        state.combo >= 5 ? `${state.combo}x COMBO!` : state.combo >= 3 ? `${state.combo}x` : "+1";
+      spawnHitBurst(doneGlyph, {
+        count: state.combo >= 5 ? 12 : 7,
+        floatText: comboBadge,
+        color: state.combo >= 5 ? "var(--warm)" : null,
+      });
+    }
 
     state.cursor += 1;
     if (state.cursor >= state.items.length) {
@@ -1269,6 +1471,12 @@ function finishCurrentPhase({ timedOut = false } = {}) {
 
   drawSpmChart(state.spmSamples.length >= 2 ? state.spmSamples : [spm, spm]);
   el.resultModal.classList.remove("hidden");
+  animateCounter(el.resSpm, spm, { duration: 480 });
+  animateCounter(el.resAcc, acc, { suffix: "%", duration: 480 });
+  animateCounter(el.resCombo, state.maxCombo, { suffix: "x", duration: 440 });
+  if (state.modalAction !== "retryExam") {
+    spawnConfetti(state.modalAction === "next" ? 36 : 20);
+  }
   updateTelemetry();
 }
 
@@ -1499,8 +1707,19 @@ function renderCurriculum() {
 
       card.addEventListener("pointermove", (ev) => {
         const rect = card.getBoundingClientRect();
-        card.style.setProperty("--mx", `${ev.clientX - rect.left}px`);
-        card.style.setProperty("--my", `${ev.clientY - rect.top}px`);
+        const lx = ev.clientX - rect.left;
+        const ly = ev.clientY - rect.top;
+        card.style.setProperty("--mx", `${lx}px`);
+        card.style.setProperty("--my", `${ly}px`);
+        const ry = ((lx / Math.max(rect.width, 1)) - 0.5) * 5.2;
+        const rx = (0.5 - (ly / Math.max(rect.height, 1))) * 5.2;
+        card.style.setProperty("--rx", `${rx.toFixed(2)}deg`);
+        card.style.setProperty("--ry", `${ry.toFixed(2)}deg`);
+      });
+
+      card.addEventListener("pointerleave", () => {
+        card.style.setProperty("--rx", "0deg");
+        card.style.setProperty("--ry", "0deg");
       });
 
       card.addEventListener("click", () => {
@@ -1514,6 +1733,44 @@ function renderCurriculum() {
 
     el.stagesList.appendChild(block);
   });
+  setupRoadmapReveal();
+}
+
+let roadmapObserver = null;
+function setupRoadmapReveal() {
+  const cards = el.stagesList?.querySelectorAll(".l-card");
+  if (!cards || !cards.length) return;
+  if (roadmapObserver) roadmapObserver.disconnect();
+
+  if (typeof IntersectionObserver === "undefined") {
+    cards.forEach((c) => c.classList.add("reveal-in"));
+    return;
+  }
+
+  cards.forEach((c) => {
+    c.classList.remove("reveal-in");
+    c.classList.add("reveal-init");
+  });
+
+  roadmapObserver = new IntersectionObserver(
+    (entries) => {
+      let batch = 0;
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        const card = entry.target;
+        const delay = Math.min(batch * 55, 220);
+        batch += 1;
+        setTimeout(() => {
+          card.classList.remove("reveal-init");
+          card.classList.add("reveal-in");
+        }, delay);
+        roadmapObserver.unobserve(card);
+      });
+    },
+    { threshold: 0.08, rootMargin: "0px 0px -20px 0px" }
+  );
+
+  cards.forEach((c) => roadmapObserver.observe(c));
 }
 
 // ==================== Dynamic Custom Name Speller ====================
@@ -1703,8 +1960,238 @@ function isPracticeActiveForAi() {
   return Boolean(inSpeller && state.spellerPracticing);
 }
 
+function isLiveViewActive() {
+  const modalClosed = el.resultModal.classList.contains("hidden");
+  return Boolean(modalClosed && $("view-live")?.classList.contains("active"));
+}
+
+// ==================== Free AI Live Translator (/live) ====================
+const LIVE_HOLD_MS = 420;
+const LIVE_REPEAT_COOLDOWN_MS = 1150;
+
+const liveState = {
+  text: "",
+  autoAppend: true,
+  holdLabel: null,
+  holdStartMs: 0,
+  lastAppendedLabel: null,
+  lastAppendedMs: 0,
+};
+
+function resetLiveHold({ clearLast = false } = {}) {
+  liveState.holdLabel = null;
+  liveState.holdStartMs = 0;
+  if (el.liveHoldFill) el.liveHoldFill.style.width = "0%";
+  if (clearLast) {
+    liveState.lastAppendedLabel = null;
+    liveState.lastAppendedMs = 0;
+  }
+}
+
+function renderLiveTranscript({ animateLast = false } = {}) {
+  if (!el.liveTranscript) return;
+  const cursorHtml = `<span class="live-cursor" aria-hidden="true"></span>`;
+  if (!liveState.text) {
+    el.liveTranscript.innerHTML = `<span class="live-placeholder">Bật webcam bên phải và giơ tay để AI tự động gõ chữ tại đây...</span>`;
+    return;
+  }
+  const chars = [...liveState.text];
+  el.liveTranscript.innerHTML =
+    chars
+      .map((ch, i) => {
+        const isSpace = ch === " ";
+        const animCls = animateLast && i === chars.length - 1 ? " live-ch" : "";
+        return `<span class="${isSpace ? "live-ch is-space" : animCls}">${isSpace ? "&nbsp;" : ch}</span>`;
+      })
+      .join("") + cursorHtml;
+  if (el.liveOutputBox) {
+    el.liveOutputBox.scrollTop = el.liveOutputBox.scrollHeight;
+  }
+}
+
+function appendLiveChar(ch) {
+  if (ch === " " && (!liveState.text || liveState.text.endsWith(" "))) return;
+  liveState.text += ch;
+  renderLiveTranscript({ animateLast: true });
+  if (el.liveOutputBox) {
+    el.liveOutputBox.classList.remove("just-typed");
+    void el.liveOutputBox.offsetWidth;
+    el.liveOutputBox.classList.add("just-typed");
+    setTimeout(() => el.liveOutputBox?.classList.remove("just-typed"), 260);
+  }
+  if (ch !== " ") {
+    sfxHit(4);
+    triggerElAnim(el.liveBigLetter, "is-pop");
+    spawnHitBurst(el.liveLetterBox, { count: 9, floatText: `+${ch}` });
+  }
+}
+
+function renderLiveTop3(top3 = []) {
+  if (!el.liveTop3List) return;
+  const rows = [];
+  for (let i = 0; i < 3; i += 1) {
+    const item = top3[i];
+    const lbl = item ? (item.label === "UNKNOWN" ? "?" : item.label) : "—";
+    const pct = item ? Math.round(Math.max(0, Math.min(1, item.prob)) * 100) : 0;
+    rows.push(`
+      <div class="lt3-row">
+        <span class="lt3-lbl">${lbl}</span>
+        <div class="lt3-track"><div class="lt3-fill" style="width:${pct}%"></div></div>
+        <span class="lt3-pct">${pct}%</span>
+      </div>
+    `);
+  }
+  el.liveTop3List.innerHTML = rows.join("");
+}
+
+function setLiveRefPose(letter) {
+  const info = letter && LETTER_INFO[letter];
+  if (info && el.liveRefImg && el.liveRefEmpty) {
+    if (el.liveRefImg.dataset.letter !== letter) {
+      el.liveRefImg.src = info.pose;
+      el.liveRefImg.alt = `Mẫu chữ ${letter}`;
+      el.liveRefImg.dataset.letter = letter;
+    }
+    el.liveRefImg.classList.remove("hidden");
+    el.liveRefEmpty.classList.add("hidden");
+  } else if (el.liveRefImg && el.liveRefEmpty) {
+    el.liveRefImg.classList.add("hidden");
+    el.liveRefEmpty.classList.remove("hidden");
+  }
+}
+
+function handleLiveFrameState(frame) {
+  const fpsStr = `${Math.round(frame.fps || 0)} FPS`;
+  const pct = Math.round(Math.max(0, Math.min(1, frame.confidence || 0)) * 100);
+
+  if (frame.state === "no_hand" || frame.state === "too_small") {
+    resetLiveHold({ clearLast: true });
+    el.liveLetterBox?.classList.remove("is-locked", "is-warn");
+    if (el.liveBigLetter) el.liveBigLetter.textContent = "—";
+    if (el.liveBigConf) el.liveBigConf.textContent = "0%";
+    setLiveRefPose(null);
+    renderLiveTop3([]);
+    if (el.liveStatusPill) {
+      el.liveStatusPill.textContent =
+        frame.state === "too_small" ? "Đưa tay gần hơn" : "Chưa thấy tay";
+      el.liveStatusPill.classList.remove("is-locked", "is-warn");
+    }
+    setLockRing(
+      0,
+      "—",
+      "Giơ tay bất kỳ chữ VSL nào",
+      false,
+      `${frame.state === "too_small" ? "Đưa tay lại gần hơn" : "Không thấy bàn tay"} · ${fpsStr}`
+    );
+    return;
+  }
+
+  if (frame.state === "moving") {
+    resetLiveHold();
+    el.liveLetterBox?.classList.remove("is-locked", "is-warn");
+    if (el.liveBigLetter) el.liveBigLetter.textContent = "…";
+    if (el.liveBigConf) el.liveBigConf.textContent = "0%";
+    if (el.liveStatusPill) {
+      el.liveStatusPill.textContent = "Đang ổn định tay";
+      el.liveStatusPill.classList.remove("is-locked", "is-warn");
+    }
+    setLockRing(0.15, "…", "Đang ổn định bàn tay", false, `Giữ yên tay 0.3s · ${fpsStr}`);
+    return;
+  }
+
+  renderLiveTop3(frame.top3 || frame.top2 || []);
+
+  if (frame.state === "ood" || frame.state === "unknown") {
+    resetLiveHold();
+    el.liveLetterBox?.classList.remove("is-locked");
+    el.liveLetterBox?.classList.add("is-warn");
+    if (el.liveBigLetter) el.liveBigLetter.textContent = "?";
+    if (el.liveBigConf) el.liveBigConf.textContent = `${pct}%`;
+    setLiveRefPose(null);
+    if (el.liveStatusPill) {
+      el.liveStatusPill.textContent = "Chưa rõ dáng tay";
+      el.liveStatusPill.classList.remove("is-locked");
+      el.liveStatusPill.classList.add("is-warn");
+    }
+    setLockRing(frame.confidence, "?", "Chưa rõ dáng tay", true, `Ngoài 22 chữ hoặc chưa rõ · ${fpsStr}`);
+    return;
+  }
+
+  if (frame.state === "catching") {
+    resetLiveHold();
+    el.liveLetterBox?.classList.remove("is-locked", "is-warn");
+    if (el.liveBigLetter) el.liveBigLetter.textContent = frame.label || "…";
+    if (el.liveBigConf) el.liveBigConf.textContent = `${pct}%`;
+    setLiveRefPose(frame.label);
+    if (el.liveStatusPill) {
+      el.liveStatusPill.textContent = `Đang bắt ${frame.label || ""}...`;
+      el.liveStatusPill.classList.remove("is-locked", "is-warn");
+    }
+    setLockRing(frame.confidence, frame.label || "…", `Đang nhận dạng ${frame.label || ""}...`, false, fpsStr);
+    return;
+  }
+
+  if (frame.state === "stable") {
+    el.liveLetterBox?.classList.remove("is-warn");
+    el.liveLetterBox?.classList.add("is-locked");
+    if (el.liveBigLetter) el.liveBigLetter.textContent = frame.label;
+    if (el.liveBigConf) el.liveBigConf.textContent = `${pct}%`;
+    setLiveRefPose(frame.label);
+    if (el.liveStatusPill) {
+      el.liveStatusPill.textContent = `Đã nhận: ${frame.label} (${pct}%)`;
+      el.liveStatusPill.classList.remove("is-warn");
+      el.liveStatusPill.classList.add("is-locked");
+    }
+    setLockRing(
+      frame.confidence,
+      frame.label,
+      `Nhận diện chuẩn chữ ${frame.label}`,
+      false,
+      liveState.autoAppend ? `Giữ yên nhẹ để ghép chữ · ${fpsStr}` : `Chế độ xem trực tiếp · ${fpsStr}`
+    );
+  }
+}
+
+function handleLiveStableSign(label) {
+  if (!liveState.autoAppend || !label || label === "UNKNOWN") {
+    resetLiveHold();
+    return;
+  }
+  const now = performance.now();
+  if (
+    liveState.lastAppendedLabel === label &&
+    now - liveState.lastAppendedMs < LIVE_REPEAT_COOLDOWN_MS
+  ) {
+    if (el.liveHoldFill) el.liveHoldFill.style.width = "0%";
+    return;
+  }
+
+  if (liveState.holdLabel !== label) {
+    liveState.holdLabel = label;
+    liveState.holdStartMs = now;
+  }
+
+  const elapsed = now - liveState.holdStartMs;
+  const ratio = Math.max(0, Math.min(1, elapsed / LIVE_HOLD_MS));
+  if (el.liveHoldFill) el.liveHoldFill.style.width = `${Math.round(ratio * 100)}%`;
+
+  if (elapsed >= LIVE_HOLD_MS) {
+    appendLiveChar(label);
+    liveState.lastAppendedLabel = label;
+    liveState.lastAppendedMs = now;
+    liveState.holdLabel = null;
+    liveState.holdStartMs = 0;
+    if (el.liveHoldFill) el.liveHoldFill.style.width = "0%";
+  }
+}
+
 function handleAiFrameState(frame) {
-  if (!state.camStream || !isPracticeActiveForAi()) return;
+  if (!state.camStream) return;
+  if (isLiveViewActive()) {
+    handleLiveFrameState(frame);
+    return;
+  }
+  if (!isPracticeActiveForAi()) return;
   if (Date.now() < state.aiHudLockUntil) return;
 
   const fpsStr = `${Math.round(frame.fps || 0)} FPS`;
@@ -1747,7 +2234,12 @@ function handleAiFrameState(frame) {
 }
 
 function handleAiStablePrediction(label, confidence, oodRatio) {
-  if (!state.camStream || !isPracticeActiveForAi()) return;
+  if (!state.camStream) return;
+  if (isLiveViewActive()) {
+    handleLiveStableSign(label);
+    return;
+  }
+  if (!isPracticeActiveForAi()) return;
   const now = Date.now();
 
   if (state.phase === "guide") {
@@ -1855,7 +2347,7 @@ async function toggleWebcam() {
       ? "Không có quyền truy cập Webcam"
       : "Lỗi khởi tạo AI / Webcam";
     const errSub = isFileProto
-      ? "Mở terminal chạy: python serve.py rồi truy cập http://127.0.0.1:8000/web/"
+      ? "Mở terminal chạy: python serve.py rồi truy cập http://127.0.0.1:8000/study"
       : err?.message || "Kiểm tra kết nối mạng (CDN) và quyền camera";
     setLockRing(0, "!", errMsg, true, errSub);
   } finally {
@@ -1867,6 +2359,9 @@ async function toggleWebcam() {
 function buildRouteInfo() {
   if (state.activeView === "curriculum") {
     return { url: "/roadmap", title: "Giáo trình 12 bài — signtype." };
+  }
+  if (state.activeView === "live") {
+    return { url: "/live", title: "Phiên dịch AI — signtype." };
   }
   if (state.activeView === "speller") {
     if (state.spellerPracticing && state.spellerPhrase) {
@@ -1956,6 +2451,19 @@ function applyRouteFromLocation({ initial = false } = {}) {
   try {
     const path = window.location.pathname.replace(/\/+$/, "") || "/";
     const params = new URLSearchParams(window.location.search);
+
+    if (path === "/live" || path.startsWith("/live/")) {
+      if (state.spellerPracticing) restoreDrillToPractice({ restoreLesson: true });
+      if (initial) {
+        const resume = getResumableLesson();
+        loadLesson(resume, {
+          startPhase: state.saved.lastLessonId === resume.id ? state.saved.lastPhase : null,
+          guideIdx: state.saved.lastLessonId === resume.id ? state.saved.lastGuideIdx || 0 : 0,
+        });
+      }
+      switchView("live");
+      return;
+    }
 
     if (path === "/roadmap" || path.startsWith("/roadmap/")) {
       if (state.spellerPracticing) restoreDrillToPractice({ restoreLesson: true });
@@ -2088,13 +2596,22 @@ function switchView(name) {
   });
   positionNavIndicator();
   el.views.forEach((v) => v.classList.toggle("active", v.id === `view-${name}`));
-  if (name === "practice") {
+  if (name === "curriculum") {
+    setupRoadmapReveal();
+  } else if (name === "live") {
+    el.liveCamSlot?.appendChild(el.camDock);
+    resetLiveHold({ clearLast: true });
+    aiEngine.resetWindows();
+  } else if (name === "practice") {
+    const camTarget = state.phase === "guide" ? el.guideCamSlot : el.drillCamSlot;
+    camTarget?.appendChild(el.camDock);
     syncBlindUI();
     requestAnimationFrame(() => {
       positionCaret();
       positionPhaseIndicator({ immediate: true });
     });
   } else if (name === "speller" && state.spellerPracticing) {
+    el.drillCamSlot?.appendChild(el.camDock);
     syncBlindUI();
     requestAnimationFrame(positionCaret);
   }
@@ -2125,7 +2642,72 @@ $("brandHome").addEventListener("click", () => {
   }
   switchView("practice");
 });
-$("openCurriculumQuick").addEventListener("click", () => switchView("curriculum"));
+function closeLessonDropdown() {
+  el.lessonDropdown?.classList.remove("open");
+  el.lessonMenu?.classList.add("hidden");
+  el.lessonTrigger?.setAttribute("aria-expanded", "false");
+}
+
+function renderLessonDropdownMenu() {
+  if (!el.lessonMenu) return;
+  el.lessonMenu.innerHTML = "";
+  CURRICULUM.forEach((stage) => {
+    const color = STAGE_COLORS[stage.stage] || "var(--accent)";
+    const lbl = document.createElement("div");
+    lbl.className = "lm-stage-lbl";
+    lbl.style.setProperty("--stage-color", color);
+    lbl.textContent = `${stage.code} · ${STAGE_SHORT_TITLES[stage.stage] || stage.title}`.toUpperCase();
+    el.lessonMenu.appendChild(lbl);
+
+    stage.lessons.forEach((l) => {
+      const done = state.saved.completed[l.id];
+      const isCur = state.lesson?.id === l.id;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `lm-item${isCur ? " active" : ""}`;
+      btn.setAttribute("role", "option");
+      btn.setAttribute("aria-selected", String(isCur));
+      btn.innerHTML = `
+        <span class="lm-num">${l.num}</span>
+        <span class="lm-text">${l.title}</span>
+        ${done ? `<span class="lm-status">✓ ${done.rank}</span>` : ""}
+      `;
+      btn.addEventListener("click", () => {
+        const full = ALL_LESSONS.find((x) => x.id === l.id);
+        closeLessonDropdown();
+        if (full) loadLesson(full);
+      });
+      el.lessonMenu.appendChild(btn);
+    });
+  });
+}
+
+el.lessonTrigger?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const willOpen = el.lessonMenu?.classList.contains("hidden");
+  if (willOpen) {
+    renderLessonDropdownMenu();
+    el.lessonMenu.classList.remove("hidden");
+    el.lessonDropdown.classList.add("open");
+    el.lessonTrigger.setAttribute("aria-expanded", "true");
+    el.lessonMenu.querySelector(".lm-item.active")?.scrollIntoView({ block: "nearest" });
+  } else {
+    closeLessonDropdown();
+  }
+});
+
+document.addEventListener("click", (e) => {
+  if (el.lessonDropdown && !el.lessonDropdown.contains(e.target)) {
+    closeLessonDropdown();
+  }
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && el.lessonDropdown?.classList.contains("open")) {
+    e.stopPropagation();
+    closeLessonDropdown();
+  }
+}, true);
 
 el.phaseBtnGuide.addEventListener("click", () => {
   state.guideIdx = 0;
@@ -2173,11 +2755,72 @@ el.toggleBlindBtn.addEventListener("click", () => {
 
 el.toggleSoundBtn.addEventListener("click", () => {
   state.soundOn = !state.soundOn;
-  el.toggleSoundBtn.style.opacity = state.soundOn ? "1" : "0.45";
+  el.toggleSoundBtn.classList.toggle("is-muted", !state.soundOn);
+  el.toggleSoundBtn.setAttribute("aria-pressed", String(!state.soundOn));
+  el.toggleSoundBtn.title = state.soundOn ? "Tắt âm thanh" : "Bật âm thanh (đang tắt)";
 });
 
 el.toggleThemeBtn.addEventListener("click", () => {
   applyTheme(state.saved.theme === "dark" ? "light" : "dark");
+});
+
+function closeAccentPopover() {
+  el.accentPopover?.classList.add("hidden");
+  el.accentTriggerBtn?.setAttribute("aria-expanded", "false");
+}
+
+el.accentTriggerBtn?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const willOpen = el.accentPopover?.classList.contains("hidden");
+  if (willOpen) {
+    el.accentPopover.classList.remove("hidden");
+    el.accentTriggerBtn.setAttribute("aria-expanded", "true");
+  } else {
+    closeAccentPopover();
+  }
+});
+
+el.accentPopover?.querySelectorAll(".accent-opt").forEach((btn) => {
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    applyAccent(btn.dataset.accent, { burstEl: btn });
+    closeAccentPopover();
+  });
+});
+
+document.addEventListener("click", (e) => {
+  if (el.accentPicker && !el.accentPicker.contains(e.target)) {
+    closeAccentPopover();
+  }
+});
+
+// Subtle living aura parallax & surface spotlight tracking
+let auraRafPending = false;
+let auraTargetX = 0;
+let auraTargetY = 0;
+window.addEventListener(
+  "pointermove",
+  (ev) => {
+    auraTargetX = ((ev.clientX / Math.max(window.innerWidth, 1)) - 0.5) * 44;
+    auraTargetY = ((ev.clientY / Math.max(window.innerHeight, 1)) - 0.5) * 22;
+    if (!auraRafPending) {
+      auraRafPending = true;
+      requestAnimationFrame(() => {
+        el.bgAura?.style.setProperty("--ax", `${auraTargetX.toFixed(1)}px`);
+        el.bgAura?.style.setProperty("--ay", `${auraTargetY.toFixed(1)}px`);
+        auraRafPending = false;
+      });
+    }
+  },
+  { passive: true }
+);
+
+document.querySelectorAll(".guide-card, .pose-dock, .live-inspector-card").forEach((surface) => {
+  surface.addEventListener("pointermove", (ev) => {
+    const rect = surface.getBoundingClientRect();
+    surface.style.setProperty("--mx", `${ev.clientX - rect.left}px`);
+    surface.style.setProperty("--my", `${ev.clientY - rect.top}px`);
+  });
 });
 
 $("skipBtn").addEventListener("click", skipCurrent);
@@ -2190,9 +2833,6 @@ function stepLesson(delta) {
   const nextIdx = idx === -1 ? 0 : (idx + delta + ALL_LESSONS.length) % ALL_LESSONS.length;
   loadLesson(ALL_LESSONS[nextIdx]);
 }
-
-$("prevLessonBtn").addEventListener("click", () => stepLesson(-1));
-$("nextLessonBtn").addEventListener("click", () => stepLesson(1));
 
 el.resReplayBtn.addEventListener("click", () => {
   if (state.modalAction === "retryExam") {
@@ -2395,9 +3035,68 @@ document.querySelectorAll(".preset[data-val]").forEach((btn) => {
   });
 });
 
+el.liveTranscriptCard?.addEventListener("pointermove", (ev) => {
+  const rect = el.liveTranscriptCard.getBoundingClientRect();
+  el.liveTranscriptCard.style.setProperty("--mx", `${ev.clientX - rect.left}px`);
+  el.liveTranscriptCard.style.setProperty("--my", `${ev.clientY - rect.top}px`);
+});
+
+el.liveAutoAppendBtn?.addEventListener("click", () => {
+  liveState.autoAppend = !liveState.autoAppend;
+  el.liveAutoAppendBtn.classList.toggle("active", liveState.autoAppend);
+  if (el.liveAutoAppendLabel) {
+    el.liveAutoAppendLabel.textContent = liveState.autoAppend
+      ? "Tự ghép chữ: Bật"
+      : "Tự ghép chữ: Tắt";
+  }
+  resetLiveHold({ clearLast: true });
+});
+
+el.liveSpaceBtn?.addEventListener("click", () => appendLiveChar(" "));
+el.liveBackBtn?.addEventListener("click", () => {
+  if (!liveState.text) return;
+  liveState.text = liveState.text.slice(0, -1);
+  renderLiveTranscript();
+});
+el.liveClearBtn?.addEventListener("click", () => {
+  liveState.text = "";
+  resetLiveHold({ clearLast: true });
+  renderLiveTranscript();
+});
+el.liveCopyBtn?.addEventListener("click", async () => {
+  if (!liveState.text.trim()) return;
+  try {
+    await navigator.clipboard.writeText(liveState.text.trim());
+    el.liveCopyBtn.classList.add("copied");
+    if (el.liveCopyLabel) el.liveCopyLabel.textContent = "✓ Đã chép!";
+    setTimeout(() => {
+      el.liveCopyBtn?.classList.remove("copied");
+      if (el.liveCopyLabel) el.liveCopyLabel.textContent = "Sao chép";
+    }, 1400);
+  } catch (_) {}
+});
+
 // Utility navigation shortcuts ONLY (strictly NO physical A-Y keyboard typing substitute)
 window.addEventListener("keydown", (e) => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+  if (isLiveViewActive()) {
+    if (e.key === " ") {
+      e.preventDefault();
+      appendLiveChar(" ");
+    } else if (e.key === "Backspace") {
+      e.preventDefault();
+      if (liveState.text) {
+        liveState.text = liveState.text.slice(0, -1);
+        renderLiveTranscript();
+      }
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      liveState.text = "";
+      resetLiveHold({ clearLast: true });
+      renderLiveTranscript();
+    }
+    return;
+  }
   const inPractice = $("view-practice").classList.contains("active");
   const inSpellerPractice =
     $("view-speller").classList.contains("active") && state.spellerPracticing;
@@ -2433,9 +3132,27 @@ window.addEventListener("keydown", (e) => {
   }
 });
 
+// Auto-retry any image once on transient network hiccups (e.g. Cloudflare Tunnel)
+document.addEventListener(
+  "error",
+  (ev) => {
+    const img = ev.target;
+    if (!(img instanceof HTMLImageElement)) return;
+    const retries = Number(img.dataset.retry || 0);
+    if (retries >= 2 || !img.src) return;
+    img.dataset.retry = String(retries + 1);
+    const cleanSrc = img.src.split("?")[0];
+    setTimeout(() => {
+      img.src = `${cleanSrc}?r=${Date.now()}`;
+    }, 300 * (retries + 1));
+  },
+  true
+);
+
 // ==================== Boot ====================
 state.examDifficulty = state.saved.examDifficulty || "easy";
 applyTheme(state.saved.theme || "dark");
+applyAccent(state.saved.accent || "emerald");
 syncDifficultyUI();
 updateHeaderProgress();
 renderCurriculum();

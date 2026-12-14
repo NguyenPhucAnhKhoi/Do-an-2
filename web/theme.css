@@ -4,7 +4,7 @@
    Để đổi tone màu chủ đạo toàn bộ website (logo, thanh điều hướng, nút bấm,
    trạng thái ngón tay đặc biệt, khung xương AI webcam, tiến độ...), bạn chỉ
    cần sửa các biến --brand-* bên dưới (hoặc đổi thuộc tính data-accent trên
-   thẻ <html>: emerald | sky | violet | amber | rose).
+   thẻ <html> theo 10 màu đơn sắc / 10 màu Gradient bên dưới).
    ========================================================================== */
 
 :root {
@@ -18,50 +18,209 @@
   --brand-light-ink: #ffffff;
 }
 
-/* === BỘ PRESET MÀU SẴN CÓ (đổi bằng <html data-accent="...">) === */
+/* === BỘ 10 PRESET MÀU ĐƠN SẮC TƯƠNG PHẢN CAO (đổi bằng <html data-accent="...">) === */
 [data-accent="emerald"] {
-  --brand-dark: #22e58b;
-  --brand-dark-end: #0ea5e9;
+  --brand-dark: #10e880;
+  --brand-dark-end: #06b6d4;
   --brand-dark-ink: #041910;
   --brand-light: #0f9f63;
   --brand-light-end: #0284c7;
   --brand-light-ink: #ffffff;
 }
 
-[data-accent="sky"] {
-  --brand-dark: #38bdf8;
-  --brand-dark-end: #6366f1;
+[data-accent="cyan"] {
+  --brand-dark: #00d4ff;
+  --brand-dark-end: #3b82f6;
   --brand-dark-ink: #031522;
   --brand-light: #0284c7;
-  --brand-light-end: #4f46e5;
+  --brand-light-end: #2563eb;
+  --brand-light-ink: #ffffff;
+}
+
+[data-accent="cobalt"] {
+  --brand-dark: #3370ff;
+  --brand-dark-end: #60a5fa;
+  --brand-dark-ink: #ffffff;
+  --brand-light: #1d4ed8;
+  --brand-light-end: #2563eb;
   --brand-light-ink: #ffffff;
 }
 
 [data-accent="violet"] {
-  --brand-dark: #a78bfa;
+  --brand-dark: #a445ff;
   --brand-dark-end: #ec4899;
-  --brand-dark-ink: #120624;
+  --brand-dark-ink: #ffffff;
   --brand-light: #7c3aed;
-  --brand-light-end: #db2777;
+  --brand-light-end: #9333ea;
   --brand-light-ink: #ffffff;
 }
 
-[data-accent="amber"] {
-  --brand-dark: #fbbf24;
+[data-accent="crimson"] {
+  --brand-dark: #f0283c;
   --brand-dark-end: #fb7185;
-  --brand-dark-ink: #1f1302;
-  --brand-light: #d97706;
+  --brand-dark-ink: #ffffff;
+  --brand-light: #dc2626;
   --brand-light-end: #e11d48;
   --brand-light-ink: #ffffff;
 }
 
-[data-accent="rose"] {
-  --brand-dark: #fb7185;
-  --brand-dark-end: #a855f7;
-  --brand-dark-ink: #24050c;
-  --brand-light: #e11d48;
-  --brand-light-end: #9333ea;
+[data-accent="magenta"] {
+  --brand-dark: #f72585;
+  --brand-dark-end: #c026d3;
+  --brand-dark-ink: #ffffff;
+  --brand-light: #db2777;
+  --brand-light-end: #a21caf;
   --brand-light-ink: #ffffff;
+}
+
+[data-accent="orange"] {
+  --brand-dark: #ff6d00;
+  --brand-dark-end: #fb923c;
+  --brand-dark-ink: #1f0c02;
+  --brand-light: #ea580c;
+  --brand-light-end: #f97316;
+  --brand-light-ink: #ffffff;
+}
+
+[data-accent="yellow"] {
+  --brand-dark: #ffd60a;
+  --brand-dark-end: #f59e0b;
+  --brand-dark-ink: #1a1402;
+  --brand-light: #ca8a04;
+  --brand-light-end: #d97706;
+  --brand-light-ink: #ffffff;
+}
+
+[data-accent="sakura"] {
+  --brand-dark: #ffa6c9;
+  --brand-dark-end: #fbcfe8;
+  --brand-dark-ink: #240614;
+  --brand-light: #e05288;
+  --brand-light-end: #f472b6;
+  --brand-light-ink: #ffffff;
+}
+
+[data-accent="navy"] {
+  --brand-dark: #6384ff;
+  --brand-dark-end: #3b5bdb;
+  --brand-dark-ink: #ffffff;
+  --brand-light: #1b3583;
+  --brand-light-end: #0d2266;
+  --brand-light-ink: #ffffff;
+}
+
+/* === 10 THEME GRADIENT ĐA SẮC NỔI BẬT ===
+   Đồng bộ 100%:
+   - Nền Tối: tông sáng phát quang + chữ tối (#080b12)
+   - Nền Xám (Sáng): tông đá quý trầm sâu + chữ trắng (#ffffff) */
+[data-accent="cyber"] {
+  --brand-dark: #ff6ec7;
+  --brand-dark-end: #5ce1ff;
+  --brand-dark-ink: #080b12;
+  --brand-grad-dark: linear-gradient(135deg, #ff6ec7 0%, #5ce1ff 100%);
+  --brand-light: #c81e78;
+  --brand-light-end: #0284c7;
+  --brand-light-ink: #ffffff;
+  --brand-grad-light: linear-gradient(135deg, #c81e78 0%, #0284c7 100%);
+}
+
+[data-accent="aurora"] {
+  --brand-dark: #2ef9a9;
+  --brand-dark-end: #b485ff;
+  --brand-dark-ink: #080b12;
+  --brand-grad-dark: linear-gradient(135deg, #2ef9a9 0%, #2ee6ff 48%, #b485ff 100%);
+  --brand-light: #047857;
+  --brand-light-end: #6d28d9;
+  --brand-light-ink: #ffffff;
+  --brand-grad-light: linear-gradient(135deg, #047857 0%, #0369a1 48%, #6d28d9 100%);
+}
+
+[data-accent="royal"] {
+  --brand-dark: #b185ff;
+  --brand-dark-end: #ffe066;
+  --brand-dark-ink: #080b12;
+  --brand-grad-dark: linear-gradient(135deg, #b185ff 0%, #f385ff 50%, #ffe066 100%);
+  --brand-light: #5b21b6;
+  --brand-light-end: #c26a0a;
+  --brand-light-ink: #ffffff;
+  --brand-grad-light: linear-gradient(135deg, #5b21b6 0%, #a21caf 50%, #c26a0a 100%);
+}
+
+[data-accent="oceanic"] {
+  --brand-dark: #4df7e8;
+  --brand-dark-end: #e57cff;
+  --brand-dark-ink: #080b12;
+  --brand-grad-dark: linear-gradient(135deg, #4df7e8 0%, #5c9dff 50%, #e57cff 100%);
+  --brand-light: #0e7490;
+  --brand-light-end: #86198f;
+  --brand-light-ink: #ffffff;
+  --brand-grad-light: linear-gradient(135deg, #0e7490 0%, #1d4ed8 52%, #86198f 100%);
+}
+
+[data-accent="holo"] {
+  --brand-dark: #ff8ae2;
+  --brand-dark-end: #5cf7cf;
+  --brand-dark-ink: #080b12;
+  --brand-grad-dark: linear-gradient(135deg, #ff8ae2 0%, #ffeb7a 50%, #5cf7cf 100%);
+  --brand-light: #be185d;
+  --brand-light-end: #0f766e;
+  --brand-light-ink: #ffffff;
+  --brand-grad-light: linear-gradient(135deg, #be185d 0%, #7c3aed 50%, #0f766e 100%);
+}
+
+[data-accent="solaris"] {
+  --brand-dark: #fff275;
+  --brand-dark-end: #ff8c82;
+  --brand-dark-ink: #080b12;
+  --brand-grad-dark: linear-gradient(135deg, #fff275 0%, #ffb84d 50%, #ff8c82 100%);
+  --brand-light: #d97706;
+  --brand-light-end: #b91c7c;
+  --brand-light-ink: #ffffff;
+  --brand-grad-light: linear-gradient(120deg, #e59a00 0%, #ea580c 46%, #b91c7c 100%);
+}
+
+[data-accent="tropical"] {
+  --brand-dark: #d4ff4d;
+  --brand-dark-end: #38d9ff;
+  --brand-dark-ink: #080b12;
+  --brand-grad-dark: linear-gradient(135deg, #d4ff4d 0%, #32f094 50%, #38d9ff 100%);
+  --brand-light: #15803d;
+  --brand-light-end: #0369a1;
+  --brand-light-ink: #ffffff;
+  --brand-grad-light: linear-gradient(135deg, #15803d 0%, #0f766e 50%, #0369a1 100%);
+}
+
+[data-accent="ruby"] {
+  --brand-dark: #ff8a65;
+  --brand-dark-end: #b388ff;
+  --brand-dark-ink: #080b12;
+  --brand-grad-dark: linear-gradient(135deg, #ff8a65 0%, #ff6b9e 50%, #b388ff 100%);
+  --brand-light: #c81e1e;
+  --brand-light-end: #5b21b6;
+  --brand-light-ink: #ffffff;
+  --brand-grad-light: linear-gradient(135deg, #c81e1e 0%, #be185d 52%, #5b21b6 100%);
+}
+
+[data-accent="titanium"] {
+  --brand-dark: #f8fafc;
+  --brand-dark-end: #889ab2;
+  --brand-dark-ink: #080b12;
+  --brand-grad-dark: linear-gradient(135deg, #ffffff 0%, #cbd5e1 48%, #889ab2 100%);
+  --brand-light: #334155;
+  --brand-light-end: #0f172a;
+  --brand-light-ink: #ffffff;
+  --brand-grad-light: linear-gradient(135deg, #64748b 0%, #334155 50%, #0f172a 100%);
+}
+
+[data-accent="nebula"] {
+  --brand-dark: #ff7ac9;
+  --brand-dark-end: #5cd6ff;
+  --brand-dark-ink: #080b12;
+  --brand-grad-dark: linear-gradient(135deg, #ff7ac9 0%, #b882ff 50%, #5cd6ff 100%);
+  --brand-light: #be185d;
+  --brand-light-end: #1d4ed8;
+  --brand-light-ink: #ffffff;
+  --brand-grad-light: linear-gradient(135deg, #be185d 0%, #6d28d9 50%, #1d4ed8 100%);
 }
 
 /* === TỰ ĐỘNG TÍNH TOÁN TOÀN BỘ BIẾN PHỤ TỪ MÀU CHỦ ĐẠO === */
@@ -73,10 +232,13 @@
   --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
   --accent-border: color-mix(in srgb, var(--accent) 36%, transparent);
   --accent-glow: color-mix(in srgb, var(--accent) 34%, transparent);
-  --accent-gradient: linear-gradient(
-    135deg,
-    var(--accent),
-    color-mix(in srgb, var(--accent) 76%, var(--accent-end))
+  --accent-gradient: var(
+    --brand-grad-dark,
+    linear-gradient(
+      135deg,
+      var(--accent),
+      color-mix(in srgb, var(--accent) 76%, var(--accent-end))
+    )
   );
 }
 
@@ -84,12 +246,15 @@
   --accent: var(--brand-light);
   --accent-end: var(--brand-light-end);
   --accent-ink: var(--brand-light-ink);
-  --accent-soft: color-mix(in srgb, var(--accent) 11%, transparent);
-  --accent-border: color-mix(in srgb, var(--accent) 34%, transparent);
-  --accent-glow: color-mix(in srgb, var(--accent) 26%, transparent);
-  --accent-gradient: linear-gradient(
-    135deg,
-    var(--accent),
-    color-mix(in srgb, var(--accent) 76%, var(--accent-end))
+  --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 36%, transparent);
+  --accent-glow: color-mix(in srgb, var(--accent) 32%, transparent);
+  --accent-gradient: var(
+    --brand-grad-light,
+    linear-gradient(
+      135deg,
+      var(--accent),
+      color-mix(in srgb, var(--accent) 76%, var(--accent-end))
+    )
   );
 }

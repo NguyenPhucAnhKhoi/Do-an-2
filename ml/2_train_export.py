@@ -1,12 +1,17 @@
-"""Step 3: Train HandPoseMLP with 3D Keypoint Augmentation and export to ONNX.
+"""Step 3: Train HandPoseMLP with 360-degree Palm-Canonical 3D Augmentation and export to ONNX.
 
-Automatically adapts to any number of collected VSL classes (up to all 23 letters).
+Automatically adapts to any number of collected VSL classes (up to all 22 letters + UNKNOWN).
+OOD prototypes (global + per-finger) are fitted strictly on the 107-dim SO(3)-invariant shape
+subspace so valid hands pass OOD reliably at ANY 360-degree viewing angle while wrong finger
+shapes are caught immediately.
 """
 
 from __future__ import annotations
 
 import inspect
 import json
+import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -17,7 +22,16 @@ from sklearn.cluster import KMeans
 from sklearn.model_selection import train_test_split
 from torch.utils.data import DataLoader, Dataset, TensorDataset
 
-from features import FEATURE_DIM, augment_feature_vector
+from features import (
+    DIRECTIONAL_LABELS,
+    FEATURE_DIM,
+    FINGER_SHAPE_INDICES,
+    SHAPE_DIM,
+    UNKNOWN_LABEL,
+    augment_coords,
+    augment_feature_vector,
+    extract_features_from_coords,
+)
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 MODELS_DIR = ROOT_DIR / "models"
@@ -26,41 +40,47 @@ DATASET_PATH = DATA_DIR / "hand_dataset.npz"
 ONNX_PATH = MODELS_DIR / "sign_classifier.onnx"
 LABELS_PATH = MODELS_DIR / "labels.json"
 OOD_PROTOTYPES_PATH = MODELS_DIR / "ood_prototypes.npz"
-OOD_CLUSTERS_PER_CLASS = 4
-OOD_PERCENTILE = 98.0
+OOD_CLUSTERS_PER_CLASS = 8
+OOD_PERCENTILE = 99.0
+OOD_FINGER_PERCENTILE = 99.0
+OOD_GLOBAL_MIN_RADIUS = 0.85
+OOD_FINGER_MIN_RADIUS = 0.38
 
 EPOCHS = 150
 BATCH_SIZE = 32
 LEARNING_RATE = 1e-3
-WEIGHT_DECAY = 1e-4
+WEIGHT_DECAY = 2e-4
+LABEL_SMOOTHING = 0.025
 RANDOM_STATE = 42
 
 # On-the-fly 3D keypoint augmentation parameters (applied to training split only)
-AUGMENT_PROB = 0.7
-AUG_MAX_ROT_Z_DEG = 15.0
-AUG_MAX_ROT_XY_DEG = 10.0
+AUGMENT_PROB = 0.65
 AUG_JITTER_STD = 0.015
-AUG_SCALE_JITTER = 0.05
+AUG_SCALE_JITTER = 0.08
+AUG_OCCLUSION_PROB = 0.16
 
 # Per-class loss weights and default output logit bias adjustments (baked into ONNX)
-# Helps self-occluded poses like 'X' (hooked index finger) maintain high recall.
-CLASS_LOSS_WEIGHTS: dict[str, float] = {"X": 1.6}
-DEFAULT_LOGIT_BIAS: dict[str, float] = {"X": 0.9}
+CLASS_LOSS_WEIGHTS: dict[str, float] = {"C": 1.25, "S": 1.25, "V": 1.25, "X": 1.35, UNKNOWN_LABEL: 1.05}
+DEFAULT_LOGIT_BIAS: dict[str, float] = {"X": 0.60, "V": 0.25, "C": 0.25}
 
 
 class AugmentedHandDataset(Dataset):
-    """Training dataset with on-the-fly 3D wrist rotation, keypoint jitter, and per-sample weights."""
+    """Training dataset with on-the-fly 3D rotation (360-deg aware), articulation jitter & weights."""
 
     def __init__(
         self,
         features: np.ndarray,
         labels: np.ndarray,
+        label_names: list[str],
+        coords: np.ndarray | None = None,
         sample_weights: np.ndarray | None = None,
         augment_prob: float = AUGMENT_PROB,
         seed: int = RANDOM_STATE,
     ) -> None:
         self.features = np.asarray(features, dtype=np.float32)
         self.labels = np.asarray(labels, dtype=np.int64)
+        self.label_names = label_names
+        self.coords = None if coords is None else np.asarray(coords, dtype=np.float32)
         if sample_weights is None:
             self.sample_weights = np.ones(len(self.labels), dtype=np.float32)
         else:
@@ -72,37 +92,54 @@ class AugmentedHandDataset(Dataset):
         return len(self.labels)
 
     def __getitem__(self, idx: int) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        cls_id = int(self.labels[idx])
         feat = self.features[idx]
         if self.augment_prob > 0.0 and self.rng.random() < self.augment_prob:
-            feat = augment_feature_vector(
-                feat,
-                rng=self.rng,
-                max_rot_z_deg=AUG_MAX_ROT_Z_DEG,
-                max_rot_xy_deg=AUG_MAX_ROT_XY_DEG,
-                jitter_std=AUG_JITTER_STD,
-                scale_jitter=AUG_SCALE_JITTER,
-            )
+            if self.coords is not None:
+                lbl = self.label_names[cls_id]
+                is_dir = lbl in DIRECTIONAL_LABELS
+                is_unk = lbl == UNKNOWN_LABEL
+                # Gentle incremental 3D rotation around already-diverse stored coords
+                aug_c = augment_coords(
+                    self.coords[idx],
+                    rng=self.rng,
+                    max_rot_x_deg=18.0 if is_dir else 45.0,
+                    max_rot_y_deg=180.0,
+                    max_rot_z_deg=12.0 if is_dir else 180.0,
+                    jitter_std=AUG_JITTER_STD,
+                    scale_jitter=AUG_SCALE_JITTER,
+                    occlusion_prob=0.10 if is_unk else AUG_OCCLUSION_PROB,
+                    articulation_prob=0.0 if is_unk else 0.35,
+                    max_bend_deg=6.0,
+                    max_splay_deg=3.0,
+                    max_thumb_deg=4.5,
+                    finger_len_jitter=0.0 if is_unk else 0.07,
+                    z_scale_range=(0.55, 1.35),
+                )
+                feat = extract_features_from_coords(aug_c)
+            else:
+                feat = augment_feature_vector(feat, rng=self.rng)
         return (
             torch.from_numpy(feat.copy()),
-            torch.tensor(self.labels[idx], dtype=torch.long),
+            torch.tensor(cls_id, dtype=torch.long),
             torch.tensor(self.sample_weights[idx], dtype=torch.float32),
         )
 
 
 class HandPoseMLP(nn.Module):
-    """MLP classifier for 77-dimensional hand landmark features."""
+    """MLP classifier for 112-dimensional 360-degree Palm-Canonical hand landmark features."""
 
     def __init__(self, input_dim: int = FEATURE_DIM, num_classes: int = 23) -> None:
         super().__init__()
         self.net = nn.Sequential(
-            nn.Linear(input_dim, 128),
-            nn.BatchNorm1d(128),
+            nn.Linear(input_dim, 160),
+            nn.BatchNorm1d(160),
             nn.ReLU(),
-            nn.Dropout(0.2),
-            nn.Linear(128, 64),
-            nn.BatchNorm1d(64),
+            nn.Dropout(0.18),
+            nn.Linear(160, 80),
+            nn.BatchNorm1d(80),
             nn.ReLU(),
-            nn.Linear(64, num_classes),
+            nn.Linear(80, num_classes),
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
@@ -140,17 +177,27 @@ def save_ood_prototypes(
     y: np.ndarray,
     labels: list[str],
     output_path: Path,
+    ood_clean_mask: np.ndarray | None = None,
     k_clusters: int = OOD_CLUSTERS_PER_CLASS,
     percentile: float = OOD_PERCENTILE,
+    finger_percentile: float = OOD_FINGER_PERCENTILE,
 ) -> None:
-    """Fit multi-prototype (L/R & angle clusters) OOD distance radii per class."""
+    """Fit 360-degree SO(3)-invariant shape OOD prototypes & per-finger radii on X[:, :SHAPE_DIM]."""
+    X_shape = X[:, :SHAPE_DIM]
     num_classes = len(labels)
-    feat_dim = X.shape[1]
-    prototypes = np.zeros((num_classes, k_clusters, feat_dim), dtype=np.float32)
+    num_fingers = len(FINGER_SHAPE_INDICES)
+    prototypes = np.zeros((num_classes, k_clusters, SHAPE_DIM), dtype=np.float32)
     radii = np.zeros((num_classes,), dtype=np.float32)
+    finger_radii = np.zeros((num_classes, num_fingers), dtype=np.float32)
 
     for cls_idx in range(num_classes):
-        cls_x = X[y == cls_idx]
+        cls_mask = y == cls_idx
+        if ood_clean_mask is not None:
+            clean_cls_x = X_shape[cls_mask & ood_clean_mask]
+            cls_x = clean_cls_x if len(clean_cls_x) >= 20 else X_shape[cls_mask]
+        else:
+            cls_x = X_shape[cls_mask]
+
         n_k = min(k_clusters, len(cls_x))
         km = KMeans(n_clusters=n_k, random_state=RANDOM_STATE, n_init=10)
         km.fit(cls_x)
@@ -160,21 +207,38 @@ def save_ood_prototypes(
             centers = np.vstack([centers, pad])
         prototypes[cls_idx] = centers
 
-        # Nearest-prototype Euclidean distance for every sample in this class
-        dists = np.linalg.norm(cls_x[:, None, :] - centers[None, :, :], axis=2).min(axis=1)
-        radii[cls_idx] = float(np.percentile(dists, percentile))
+        # Nearest-prototype Euclidean distance in pure 107-dim 360-degree-invariant shape space
+        all_dists = np.linalg.norm(cls_x[:, None, :] - centers[None, :, :], axis=2)
+        nearest_idx = np.argmin(all_dists, axis=1)
+        min_dists = all_dists[np.arange(len(cls_x)), nearest_idx]
+        radii[cls_idx] = max(float(np.percentile(min_dists, percentile)), OOD_GLOBAL_MIN_RADIUS)
+
+        # Per-finger 360-degree-invariant Palm-Canonical distance to each sample's nearest prototype
+        assigned_centers = centers[nearest_idx]
+        for f_idx, feat_idxs in enumerate(FINGER_SHAPE_INDICES):
+            f_dists = np.linalg.norm(cls_x[:, feat_idxs] - assigned_centers[:, feat_idxs], axis=1)
+            finger_radii[cls_idx, f_idx] = max(
+                float(np.percentile(f_dists, finger_percentile)),
+                OOD_FINGER_MIN_RADIUS,
+            )
 
     np.savez(
         output_path,
         prototypes=prototypes,
         radii=radii,
+        finger_radii=finger_radii,
+        shape_dim=np.int64(SHAPE_DIM),
         labels=np.asarray(labels),
     )
 
     json_path = output_path.with_suffix(".json")
     payload = {
+        "shape_dim": SHAPE_DIM,
         "labels": [str(lbl) for lbl in labels],
         "radii": [round(float(r), 6) for r in radii.tolist()],
+        "finger_radii": [
+            [round(float(r), 6) for r in cls_fr] for cls_fr in finger_radii.tolist()
+        ],
         "prototypes": [
             [[round(float(v), 6) for v in proto] for proto in cls]
             for cls in prototypes.tolist()
@@ -197,10 +261,17 @@ def main() -> None:
     data = np.load(DATASET_PATH, allow_pickle=False)
     X_raw = data["X"].astype(np.float32)
     y_raw = data["y"].astype(np.int64)
-    if "sample_weights" in data.files:
-        w_raw = data["sample_weights"].astype(np.float32)
-    else:
-        w_raw = np.ones(len(y_raw), dtype=np.float32)
+    coords_raw = data["coords"].astype(np.float32) if "coords" in data.files else None
+    w_raw = (
+        data["sample_weights"].astype(np.float32)
+        if "sample_weights" in data.files
+        else np.ones(len(y_raw), dtype=np.float32)
+    )
+    ood_clean_mask = (
+        data["ood_clean_mask"].astype(np.bool_)
+        if "ood_clean_mask" in data.files
+        else None
+    )
     raw_labels = [str(lbl) for lbl in data["labels"].tolist()]
 
     if X_raw.ndim != 2 or X_raw.shape[1] != FEATURE_DIM:
@@ -219,18 +290,24 @@ def main() -> None:
     y = np.array([id_remap[int(v)] for v in y_raw], dtype=np.int64)
     num_classes = len(labels)
 
-    X_train, X_val, y_train, y_val, w_train, _w_val = train_test_split(
-        X,
-        y,
-        w_raw,
+    indices = np.arange(len(y))
+    train_idx, val_idx = train_test_split(
+        indices,
         test_size=0.2,
         stratify=y,
         random_state=RANDOM_STATE,
     )
 
+    X_train, X_val = X[train_idx], X[val_idx]
+    y_train, y_val = y[train_idx], y[val_idx]
+    w_train = w_raw[train_idx]
+    coords_train = coords_raw[train_idx] if coords_raw is not None else None
+
     train_dataset = AugmentedHandDataset(
         X_train,
         y_train,
+        label_names=labels,
+        coords=coords_train,
         sample_weights=w_train,
         augment_prob=AUGMENT_PROB,
         seed=RANDOM_STATE,
@@ -253,19 +330,30 @@ def main() -> None:
         dtype=torch.float32,
         device=device,
     )
-    criterion = nn.CrossEntropyLoss(weight=loss_weights, reduction="none")
+    criterion = nn.CrossEntropyLoss(
+        weight=loss_weights,
+        reduction="none",
+        label_smoothing=LABEL_SMOOTHING,
+    )
     optimizer = torch.optim.AdamW(
         model.parameters(),
         lr=LEARNING_RATE,
         weight_decay=WEIGHT_DECAY,
     )
 
+    unknown_cls_id = labels.index(UNKNOWN_LABEL) if UNKNOWN_LABEL in labels else -1
+
     print(
-        f"Training HandPoseMLP on {device} | "
-        f"train={len(X_train)} (3D keypoint aug p={AUGMENT_PROB}, "
-        f"sample_weights=[{w_train.min():.2f}..{w_train.max():.2f}]), "
-        f"val={len(X_val)}, num_classes={num_classes} {labels}"
+        f"Training HandPoseMLP ({FEATURE_DIM}D Palm-Canonical) on {device} | "
+        f"train={len(X_train)} (3D aug p={AUGMENT_PROB}, occ={AUG_OCCLUSION_PROB}, "
+        f"label_smooth={LABEL_SMOOTHING}, weights=[{w_train.min():.2f}..{w_train.max():.2f}]), "
+        f"val={len(X_val)}, num_classes={num_classes}"
     )
+
+    train_start = time.monotonic()
+    last_val_acc = 0.0
+    last_unk_str = ""
+    bar_width = 24
 
     for epoch in range(1, EPOCHS + 1):
         model.train()
@@ -282,22 +370,45 @@ def main() -> None:
             optimizer.step()
             running_loss += loss.item() * batch_x.size(0)
 
-        if epoch % 30 == 0 or epoch == EPOCHS:
+        avg_loss = running_loss / max(len(train_dataset), 1)
+
+        if epoch == 1 or epoch % 10 == 0 or epoch == EPOCHS:
             model.eval()
             correct = 0
             total = 0
+            unk_correct = 0
+            unk_total = 0
             with torch.no_grad():
                 for batch_x, batch_y in val_loader:
                     batch_x, batch_y = batch_x.to(device), batch_y.to(device)
                     preds = model(batch_x).argmax(dim=1)
                     correct += int((preds == batch_y).sum().item())
                     total += batch_y.size(0)
-            val_acc = correct / max(total, 1)
-            avg_loss = running_loss / max(len(train_dataset), 1)
-            print(
-                f"Epoch [{epoch:3d}/{EPOCHS}] "
-                f"Train Loss: {avg_loss:.4f} | Val Accuracy: {val_acc * 100:.2f}%"
+                    if unknown_cls_id >= 0:
+                        unk_mask = batch_y == unknown_cls_id
+                        unk_total += int(unk_mask.sum().item())
+                        unk_correct += int(((preds == batch_y) & unk_mask).sum().item())
+            last_val_acc = correct / max(total, 1)
+            last_unk_str = (
+                f" | UNK: {unk_correct / max(unk_total, 1) * 100:.1f}%"
+                if unk_total > 0
+                else ""
             )
+
+        ratio = epoch / max(EPOCHS, 1)
+        filled = int(round(bar_width * ratio))
+        bar = "#" * filled + "-" * (bar_width - filled)
+        elapsed = time.monotonic() - train_start
+        eta = (elapsed / epoch) * (EPOCHS - epoch)
+        line = (
+            f"\r  [Train]   [{bar}] {ratio * 100:5.1f}% ({epoch:3d}/{EPOCHS}) "
+            f"| Loss: {avg_loss:.4f} | Val: {last_val_acc * 100:5.2f}%{last_unk_str} | ETA: {eta:4.1f}s"
+        )
+        sys.stdout.write(line.ljust(104))
+        sys.stdout.flush()
+
+    sys.stdout.write("\n")
+    sys.stdout.flush()
 
     model_cpu = model.to("cpu")
 
@@ -313,13 +424,13 @@ def main() -> None:
 
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
     export_to_onnx(model_cpu, ONNX_PATH, input_dim=FEATURE_DIM)
-    save_ood_prototypes(X, y, labels, OOD_PROTOTYPES_PATH)
+    save_ood_prototypes(X, y, labels, OOD_PROTOTYPES_PATH, ood_clean_mask=ood_clean_mask)
 
     with open(LABELS_PATH, "w", encoding="utf-8") as f:
         json.dump(labels, f, ensure_ascii=False, indent=2)
 
     print(f"Exported ONNX model to: {ONNX_PATH}")
-    print(f"Saved OOD prototypes to: {OOD_PROTOTYPES_PATH}")
+    print(f"Saved OOD prototypes (shape_dim={SHAPE_DIM}, k={OOD_CLUSTERS_PER_CLASS}) to: {OOD_PROTOTYPES_PATH}")
     print(f"Saved {len(labels)} labels to: {LABELS_PATH}")
 
 

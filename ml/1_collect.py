@@ -26,7 +26,7 @@ import numpy as np
 from mediapipe.tasks import python as mp_python
 from mediapipe.tasks.python import vision
 
-from features import VSL_LABELS, extract_features
+from features import VSL_LABELS, apply_aspect_ratio, extract_features_from_coords
 
 LABELS = VSL_LABELS
 SAMPLES_PER_CLASS = 200
@@ -220,7 +220,9 @@ def main() -> None:
                     draw_hand_landmarks(frame, hand_landmarks)
 
                     if recording and len(per_class[current_label]) < SAMPLES_PER_CLASS:
-                        feat = extract_features(hand_landmarks)
+                        fh, fw = frame.shape[:2]
+                        raw_c = np.array([[lm.x, lm.y, lm.z] for lm in hand_landmarks], dtype=np.float32)
+                        feat = extract_features_from_coords(apply_aspect_ratio(raw_c, fh, fw))
                         per_class[current_label].append(feat)
 
                         if len(per_class[current_label]) >= SAMPLES_PER_CLASS:

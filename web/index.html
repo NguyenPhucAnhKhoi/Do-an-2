@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <base href="/web/" />
+  <link id="dynamicFavicon" rel="icon" type="image/svg+xml" href="favicon.svg" />
   <title>signtype. — Luyện Ngôn Ngữ Ký Hiệu Tiếng Việt</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -11,12 +12,30 @@
     href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap"
     rel="stylesheet"
   />
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem("signtype_vsl_v2");
+        if (!raw) return;
+        var saved = JSON.parse(raw);
+        if (saved && (saved.theme === "light" || saved.theme === "dark")) {
+          document.documentElement.setAttribute("data-theme", saved.theme);
+        }
+        if (saved && typeof saved.accent === "string" && /^[a-z0-9_-]+$/i.test(saved.accent)) {
+          document.documentElement.setAttribute("data-accent", saved.accent);
+        }
+      } catch (_) {}
+    })();
+  </script>
   <link rel="stylesheet" href="theme.css" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Subtle kinetic background accent that reacts to combo streak -->
+  <!-- Living ambient background grid + aura reacting to cursor & combo streak -->
+  <div class="bg-grid" aria-hidden="true"></div>
   <div class="bg-aura" id="bgAura" aria-hidden="true"></div>
+  <!-- Fixed lightweight particle & floating feedback layer -->
+  <div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
 
   <!-- Minimalist Top Navigation Bar (56px) -->
   <header class="topbar">
@@ -58,6 +77,14 @@
         </svg>
         <span>Đánh vần tên</span>
       </button>
+      <button class="seg-btn" data-view="live" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="3" y="6" width="13.5" height="12" rx="3" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.9" />
+          <path d="M16.5 10.3 21 7.6v8.8l-4.5-2.7" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" />
+          <circle cx="9.75" cy="12" r="2" fill="currentColor" />
+        </svg>
+        <span>Phiên dịch AI</span>
+      </button>
     </nav>
 
     <div class="top-actions">
@@ -65,10 +92,54 @@
         <svg id="eyeIcon" viewBox="0 0 20 20" fill="none"><path d="M2.5 10s3-5 7.5-5 7.5 5 7.5 5-3 5-7.5 5-7.5-5-7.5-5Z" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="2.2" stroke="currentColor" stroke-width="1.6"/></svg>
         <span id="blindBtnText">Gợi ý</span>
       </button>
-      <button class="tool-btn icon-only" id="toggleSoundBtn" title="Bật/tắt âm thanh">
-        <svg id="soundSvg" viewBox="0 0 20 20" fill="none"><path d="M3.5 8h3l4-3.5v11l-4-3.5h-3V8Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M13.5 7.2a4 4 0 0 1 0 5.6M15.8 5a7 7 0 0 1 0 10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <button class="tool-btn icon-only" id="toggleSoundBtn" title="Tắt âm thanh" aria-pressed="false">
+        <svg id="soundSvg" viewBox="0 0 20 20" fill="none"><path d="M3.5 8h3l4-3.5v11l-4-3.5h-3V8Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path class="sound-waves" d="M13.5 7.2a4 4 0 0 1 0 5.6M15.8 5a7 7 0 0 1 0 10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><line class="sound-slash" x1="3" y1="3" x2="17" y2="17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       </button>
-      <button class="tool-btn icon-only" id="toggleThemeBtn" title="Đổi giao diện Tối / Sáng">
+      <div class="accent-picker" id="accentPicker">
+        <button type="button" class="tool-btn icon-only accent-trigger" id="accentTriggerBtn" title="Đổi tone màu chủ đạo" aria-haspopup="true" aria-expanded="false">
+          <svg viewBox="-2.5 -2.5 29 29" fill="none" aria-hidden="true">
+            <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.12-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 0 1 1.67-1.66h2c3.05 0 5.56-2.5 5.56-5.55C22 6.01 17.46 2 12 2Z" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="13.5" cy="6.8" r="1.25" fill="currentColor"/>
+            <circle cx="17.3" cy="10.6" r="1.25" fill="currentColor"/>
+            <circle cx="8.6" cy="7.8" r="1.25" fill="currentColor"/>
+            <circle cx="6.8" cy="12.6" r="1.25" fill="currentColor"/>
+          </svg>
+        </button>
+        <div class="accent-popover hidden" id="accentPopover" role="menu" aria-label="Chọn màu chủ đạo">
+          <div class="accent-section">
+            <div class="accent-sec-title">10 màu đơn sắc</div>
+            <div class="accent-grid">
+              <button type="button" class="accent-opt active" data-accent="emerald" style="--sw:#10e880" title="Ngọc lục bảo"></button>
+              <button type="button" class="accent-opt" data-accent="cyan" style="--sw:#00d4ff" title="Xanh băng Cyan"></button>
+              <button type="button" class="accent-opt" data-accent="cobalt" style="--sw:#3370ff" title="Xanh hoàng gia"></button>
+              <button type="button" class="accent-opt" data-accent="violet" style="--sw:#a445ff" title="Tím tinh vân"></button>
+              <button type="button" class="accent-opt" data-accent="navy" style="--sw:#1b3583" title="Xanh đêm Sapphire"></button>
+              <button type="button" class="accent-opt" data-accent="crimson" style="--sw:#f0283c" title="Đỏ Ruby"></button>
+              <button type="button" class="accent-opt" data-accent="magenta" style="--sw:#f72585" title="Hồng cánh sen"></button>
+              <button type="button" class="accent-opt" data-accent="orange" style="--sw:#ff6d00" title="Cam cháy"></button>
+              <button type="button" class="accent-opt" data-accent="yellow" style="--sw:#ffd60a" title="Vàng nắng"></button>
+              <button type="button" class="accent-opt" data-accent="sakura" style="--sw:#ffa6c9" title="Hồng phấn"></button>
+            </div>
+          </div>
+          <div class="accent-divider" aria-hidden="true"></div>
+          <div class="accent-section">
+            <div class="accent-sec-title">10 màu Gradient</div>
+            <div class="accent-grid">
+              <button type="button" class="accent-opt" data-accent="cyber" style="--sw:linear-gradient(135deg,#ff5ca8,#00e5ff);--sw-glow:#ff5ca8" title="Cyberpunk (Hồng – Cyan)"></button>
+              <button type="button" class="accent-opt" data-accent="aurora" style="--sw:linear-gradient(135deg,#00f5a0 0%,#00d9f5 48%,#9b5cff 100%);--sw-glow:#00d9f5" title="Cực quang (Ngọc – Cyan – Tím)"></button>
+              <button type="button" class="accent-opt" data-accent="royal" style="--sw:linear-gradient(135deg,#8b5cf6 0%,#e056fd 50%,#ffd166 100%);--sw-glow:#e056fd" title="Hoàng gia (Tím – Lan – Vàng kim)"></button>
+              <button type="button" class="accent-opt" data-accent="oceanic" style="--sw:linear-gradient(135deg,#2ef2e2 0%,#2563eb 52%,#c026d3 100%);--sw-glow:#2563eb" title="Biển sâu phát quang (Aqua – Cobalt – Tím hồng)"></button>
+              <button type="button" class="accent-opt" data-accent="holo" style="--sw:linear-gradient(135deg,#ff7ad9 0%,#ffe066 50%,#42f5c5 100%);--sw-glow:#ff7ad9" title="Hologram 3 sắc"></button>
+              <button type="button" class="accent-opt" data-accent="solaris" style="--sw:linear-gradient(135deg,#fff066 0%,#ffae42 50%,#ff857a 100%);--sw-glow:#ffae42" title="Ánh nắng (Vàng chanh – Mật ong – Đào)"></button>
+              <button type="button" class="accent-opt" data-accent="tropical" style="--sw:linear-gradient(135deg,#c8ff2e 0%,#16e07a 50%,#00c2ff 100%);--sw-glow:#16e07a" title="Nhiệt đới (Chanh – Ngọc – Xanh trời)"></button>
+              <button type="button" class="accent-opt" data-accent="ruby" style="--sw:linear-gradient(135deg,#ff512f 0%,#dd2476 52%,#6d28d9 100%);--sw-glow:#dd2476" title="Phượng hoàng Đỏ (Đỏ cam – Đỏ Ruby – Tím sâu)"></button>
+              <button type="button" class="accent-opt" data-accent="titanium" style="--sw:linear-gradient(135deg,#f8fafc 0%,#94a3b8 55%,#334155 100%);--sw-glow:#cbd5e1" title="Bạch kim Titan"></button>
+              <button type="button" class="accent-opt" data-accent="nebula" style="--sw:linear-gradient(135deg,#ff4fa3 0%,#9333ea 50%,#0ea5e9 100%);--sw-glow:#a855f7" title="Tinh vân (Hồng – Tím – Xanh biển)"></button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <button class="tool-btn icon-only" id="toggleThemeBtn" title="Đổi giao diện Tối / Xám">
         <svg id="themeSvg" viewBox="0 0 20 20" fill="none"><path d="M15.5 12.2A6 6 0 0 1 7.8 4.5a6.2 6.2 0 1 0 7.7 7.7Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
       </button>
       <div class="progress-badge" id="headerProgressBadge" title="Số bài đã hoàn thành">0/12</div>
@@ -80,17 +151,22 @@
     <section class="view active" id="view-practice">
       <!-- Slim Context & Telemetry Strip -->
       <div class="context-bar">
-        <div class="lesson-crumb">
-          <button class="crumb-nav" id="prevLessonBtn" title="Bài trước">
-            <svg viewBox="0 0 16 16" fill="none"><path d="M10 3.5 5.5 8l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="lesson-dropdown" id="lessonDropdown">
+          <button
+            type="button"
+            class="lesson-trigger"
+            id="lessonTrigger"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            title="Chọn bài học"
+          >
+            <span class="crumb-stage" id="stageTag">BÀI 01</span>
+            <span class="crumb-title" id="lessonTitle">A – B</span>
+            <svg class="lesson-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
           </button>
-          <div class="crumb-info" id="openCurriculumQuick" role="button" tabindex="0" title="Mở danh sách 12 bài học">
-            <span class="crumb-stage" id="stageTag">CHẶNG 01 • BÀI 01</span>
-            <h1 class="crumb-title" id="lessonTitle">Nắm & Mở: A – B</h1>
-          </div>
-          <button class="crumb-nav" id="nextLessonBtn" title="Bài tiếp theo">
-            <svg viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
+          <div class="lesson-menu hidden" id="lessonMenu" role="listbox" aria-label="Danh sách 12 bài học"></div>
         </div>
 
         <!-- 3-Phase Lesson Stepper (Guide -> Practice -> Required Exam) -->
@@ -152,7 +228,7 @@
           <div class="guide-card">
             <div class="guide-top-grid">
               <div class="guide-photo-frame">
-                <img id="guideImg" src="../assets/pose_sample/A.png" alt="Hướng dẫn ký hiệu" />
+                <img id="guideImg" src="../assets/example/A.png" alt="Hướng dẫn ký hiệu" />
                 <span class="guide-letter-chip" id="guideLetterChip">A</span>
               </div>
 
@@ -267,7 +343,7 @@
         <!-- Left: Hand Pose + 5-Finger Visual Blueprint -->
         <div class="dock-card pose-dock">
           <div class="pose-visual">
-            <img id="poseImg" src="../assets/pose_sample/A.png" alt="Dáng tay chữ A" />
+            <img id="poseImg" src="../assets/example/A.png" alt="Dáng tay chữ A" />
             <div class="blind-veil hidden" id="blindVeil">
               <svg viewBox="0 0 24 24" fill="none"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A9.7 9.7 0 0 1 12 5c5 0 8.5 4.5 9.5 7-.4 1-1.3 2.5-2.7 3.8M6.5 6.5C4.5 8 3.2 10.2 2.5 12c1 2.5 4.5 7 9.5 7 1.6 0 3.1-.4 4.4-1.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
               <span>Chế độ Mù</span>
@@ -279,7 +355,7 @@
             <div class="pose-title-row">
               <div class="big-target-letter" id="bigTargetLetter">A</div>
               <div>
-                <span class="kicker" id="poseWristTag">CỔ TAY: THẲNG ĐỨNG</span>
+                <span class="kicker" id="poseWristTag">CỔ TAY: THẲNG ĐỨNG · CƠ BẢN</span>
                 <p class="pose-cue" id="poseCue"></p>
               </div>
             </div>
@@ -302,6 +378,7 @@
               <div class="cam-idle" id="camIdle">
                 <div class="scan-frame">
                   <span></span><span></span><span></span><span></span>
+                  <i class="scan-beam" aria-hidden="true"></i>
                   <svg viewBox="0 0 32 32" fill="none"><path d="M10 21V11.5a1.8 1.8 0 0 1 3.6 0V16m0-6.5a1.8 1.8 0 0 1 3.6 0V16m0-5a1.8 1.8 0 0 1 3.6 0V17m0-3.5a1.8 1.8 0 0 1 3.6 0V20a7 7 0 0 1-7 7h-2.8a6 6 0 0 1-6-6v-3.5a1.8 1.8 0 0 1 3.6 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </div>
                 <p>Bật webcam để thực hành & nhận diện tay</p>
@@ -427,8 +504,8 @@
               <button type="button" class="speller-clear hidden" id="spellerClearBtn" title="Xóa nhanh" aria-label="Xóa nhanh">×</button>
             </div>
             <button type="submit" class="btn-primary speller-submit">
-              <span>Luyện với Webcam</span>
-              <svg viewBox="0 0 16 16" fill="none"><path d="M3.5 8h9M8.5 4l4 4-4 4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Bắt đầu nào!</span>
+              <svg viewBox="0 0 16 16" fill="none"><path d="M3.5 8h9M8.5 4l4 4-4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
           </form>
 
@@ -461,7 +538,7 @@
           <div class="speller-cue-bar" id="spellerCueBar">
             <span class="sp-cue-letter" id="spCueLetter">X</span>
             <div class="sp-cue-text">
-              <span class="sp-cue-wrist" id="spCueWrist">NGHIÊNG 3/4</span>
+              <span class="sp-cue-wrist" id="spCueWrist">CỔ TAY: NGHIÊNG 3/4 · NÂNG CAO</span>
               <span class="sp-cue-desc" id="spCueDesc">Rê chuột hoặc bấm vào từng thẻ để xem hướng dẫn tư thế tay</span>
             </div>
           </div>
@@ -486,6 +563,90 @@
           <div class="speller-context-right-host" id="spellerContextRightHost"></div>
         </div>
         <div class="speller-drill-host" id="spellerDrillHost"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: FREE AI LIVE TRANSLATOR & SANDBOX ==================== -->
+    <section class="view" id="view-live">
+      <div class="live-layout">
+        <!-- Left Column: Live Transcript Box + Dynamic Prediction Inspector -->
+        <div class="live-left">
+          <!-- Free-Typing Transcript Card -->
+          <div class="live-card live-transcript-card" id="liveTranscriptCard">
+            <div class="live-card-head">
+              <div>
+                <span class="kicker accent-kicker">PHIÊN DỊCH KÝ HIỆU TỰ DO</span>
+                <h2 class="live-heading">Giơ tay bất kỳ chữ nào trong 22 chữ VSL</h2>
+              </div>
+              <button type="button" class="live-auto-toggle active" id="liveAutoAppendBtn" title="Tự động ghép chữ vào câu khi giữ yên dáng tay">
+                <span class="live-toggle-dot"></span>
+                <span id="liveAutoAppendLabel">Tự ghép chữ: Bật</span>
+              </button>
+            </div>
+
+            <div class="live-output-box" id="liveOutputBox" aria-live="polite">
+              <div class="live-output-stream" id="liveTranscript">
+                <span class="live-placeholder">Bật webcam bên phải và giơ tay để AI tự động gõ chữ tại đây...</span>
+              </div>
+            </div>
+
+            <div class="live-hold-track" title="Giữ yên dáng tay để chốt chữ">
+              <div class="live-hold-fill" id="liveHoldFill"></div>
+            </div>
+
+            <div class="live-actions-bar">
+              <div class="live-action-btns">
+                <button type="button" class="mini-action" id="liveSpaceBtn" title="Thêm dấu cách (Space)">Dấu cách</button>
+                <button type="button" class="mini-action" id="liveBackBtn" title="Xóa ký tự cuối (Backspace)">Xóa lùi</button>
+                <button type="button" class="mini-action" id="liveClearBtn" title="Xóa toàn bộ (Esc)">Xóa hết</button>
+              </div>
+              <button type="button" class="mini-action live-copy-btn" id="liveCopyBtn">
+                <span id="liveCopyLabel">Sao chép</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Real-Time AI Prediction Inspector (Big Letter + Reference Pose + Top-3 Bars) -->
+          <div class="live-card live-inspector-card">
+            <div class="live-pred-hero">
+              <div class="live-letter-box" id="liveLetterBox">
+                <span class="live-big-letter" id="liveBigLetter">—</span>
+                <span class="live-big-conf" id="liveBigConf">0%</span>
+              </div>
+              <div class="live-ref-thumb" id="liveRefThumb">
+                <img id="liveRefImg" src="../assets/example/A.png" alt="Ảnh mẫu đối chiếu" class="hidden" />
+                <span class="live-ref-empty" id="liveRefEmpty">Mẫu</span>
+              </div>
+            </div>
+
+            <div class="live-bars-col">
+              <div class="live-bars-head">
+                <span class="kicker">DỰ ĐOÁN TRỰC TIẾP (TOP 3)</span>
+                <span class="live-status-pill" id="liveStatusPill">Chờ tín hiệu</span>
+              </div>
+              <div class="live-top3-list" id="liveTop3List">
+                <div class="lt3-row">
+                  <span class="lt3-lbl">—</span>
+                  <div class="lt3-track"><div class="lt3-fill" style="width:0%"></div></div>
+                  <span class="lt3-pct">0%</span>
+                </div>
+                <div class="lt3-row">
+                  <span class="lt3-lbl">—</span>
+                  <div class="lt3-track"><div class="lt3-fill" style="width:0%"></div></div>
+                  <span class="lt3-pct">0%</span>
+                </div>
+                <div class="lt3-row">
+                  <span class="lt3-lbl">—</span>
+                  <div class="lt3-track"><div class="lt3-fill" style="width:0%"></div></div>
+                  <span class="lt3-pct">0%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Persistent Webcam Slot -->
+        <div class="live-cam-slot" id="liveCamSlot"></div>
       </div>
     </section>
   </main>

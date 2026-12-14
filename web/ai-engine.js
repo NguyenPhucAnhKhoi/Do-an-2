@@ -11,21 +11,25 @@
  *   - Real-time hand skeleton & bounding box overlay aligned with object-fit: cover
  */
 
-export const FEATURE_DIM = 107;
+export const SHAPE_DIM = 107;
+export const ORIENT_DIM = 5;
+export const FEATURE_DIM = SHAPE_DIM + ORIENT_DIM; // 112
 export const UNKNOWN_LABEL = "UNKNOWN";
 
-export const CONFIDENCE_THRESHOLD = 0.85;
-export const CLASS_CONFIDENCE_THRESHOLDS = { X: 0.72 };
-export const MIN_PROB_MARGIN = 0.25;
-export const OOD_MAX_RATIO = 1.25;
+export const CONFIDENCE_THRESHOLD = 0.72;
+export const CLASS_CONFIDENCE_THRESHOLDS = { X: 0.62, V: 0.66 };
+export const MIN_PROB_MARGIN = 0.16;
+export const MAX_UNKNOWN_PROB = 0.32;
+export const OOD_MAX_RATIO = 1.65;
+export const OOD_FINGER_MAX_RATIO = 2.25;
 
-export const WINDOW_SIZE = 7;
-export const MIN_VOTES = 4;
+export const WINDOW_SIZE = 5;
+export const MIN_VOTES = 3;
 
 const MIN_DETECTION_CONF = 0.6;
 const MIN_PRESENCE_CONF = 0.6;
 const MIN_TRACKING_CONF = 0.6;
-const MOTION_VELOCITY_GATE = 0.045;
+const MOTION_VELOCITY_GATE = 0.06;
 const MIN_HAND_BBOX_RATIO = 0.08;
 
 const MP_VISION_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18";
@@ -43,8 +47,18 @@ const FINGERTIPS = [4, 8, 12, 16, 20];
 const FINGER_MCPS = [2, 5, 9, 13, 17];
 const FINGER_PIPS = [3, 6, 10, 14, 18];
 const PALM_IDXS = [0, 5, 9, 13, 17];
+const KNUCKLE_IDXS = [5, 9, 13, 17];
 const TIP_PAIR_A = [4, 4, 4, 4, 8, 8, 8, 12, 12, 16];
 const TIP_PAIR_B = [8, 12, 16, 20, 12, 16, 20, 16, 20, 20];
+
+// 360-degree SO(3)-invariant per-finger Palm-Canonical feature slices inside Part A (0..106)
+const FINGER_FEATURE_INDICES = [
+  [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 63, 64, 65, 77, 82, 87, 88, 89, 90, 97, 98, 99, 100, 101, 106],
+  [15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 66, 67, 68, 78, 83, 87, 91, 92, 93, 97, 102, 106],
+  [27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 69, 70, 71, 79, 84, 88, 91, 94, 95, 98, 103],
+  [39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 72, 73, 74, 80, 85, 89, 92, 94, 96, 99, 104],
+  [51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 75, 76, 81, 86, 90, 93, 95, 96, 100, 105],
+];
 
 const HAND_CONNECTIONS = [
   [0, 1], [1, 2], [2, 3], [3, 4],
@@ -60,9 +74,10 @@ function clamp(v, lo, hi) {
 }
 
 /**
- * Exact JS port of features.py::extract_features_from_coords(coords).
- * @param {Array<[number, number, number]>} coords - 21 3D hand landmarks
- * @returns {Float32Array} 107-dim float32 feature vector
+ * Exact 1:1 JS port of ml/features.py::extract_features_from_coords(coords).
+ * Produces 112-dim float32 vector: 107 SO(3)-invariant Palm-Canonical shape + 5 orientation cues.
+ * @param {Array<[number, number, number]>} coords - 21 isotropic 3D hand landmarks
+ * @returns {Float32Array} 112-dim float32 feature vector
  */
 export function extractFeaturesFromCoords(coords) {
   if (!coords || coords.length !== 21) {
@@ -74,11 +89,9 @@ export function extractFeaturesFromCoords(coords) {
   const w1 = coords[0][1];
   const w2 = coords[0][2];
 
-  // Relative 3D coordinates to wrist (landmark 0)
+  // Relative 3D coordinates normalized by max wrist distance
   const rel = new Array(21);
   let maxDist = 0;
-  let max2d = 0;
-
   for (let i = 0; i < 21; i += 1) {
     const dx = coords[i][0] - w0;
     const dy = coords[i][1] - w1;
@@ -86,34 +99,78 @@ export function extractFeaturesFromCoords(coords) {
     rel[i] = [dx, dy, dz];
     const d3 = Math.hypot(dx, dy, dz);
     if (d3 > maxDist) maxDist = d3;
-    const d2 = Math.hypot(dx, dy);
-    if (d2 > max2d) max2d = d2;
+  }
+  if (maxDist < 1e-6) maxDist = 1.0;
+
+  const u = new Array(21);
+  for (let i = 0; i < 21; i += 1) {
+    u[i] = [rel[i][0] / maxDist, rel[i][1] / maxDist, rel[i][2] / maxDist];
   }
 
-  if (maxDist < 1e-6) maxDist = 1.0;
-  if (max2d < 1e-6) max2d = 1.0;
+  // Orthonormal Palm-Canonical basis (e_x, e_y, e_z) — exact 360-deg SO(3) invariance
+  let eyX = u[9][0];
+  let eyY = u[9][1];
+  let eyZ = u[9][2];
+  const eyN = Math.hypot(eyX, eyY, eyZ);
+  if (eyN < 1e-6) {
+    eyX = 0; eyY = -1; eyZ = 0;
+  } else {
+    eyX /= eyN; eyY /= eyN; eyZ /= eyN;
+  }
 
-  // 1. 63 normalized 3D coordinates
+  let rxX = u[5][0] - u[17][0];
+  let rxY = u[5][1] - u[17][1];
+  let rxZ = u[5][2] - u[17][2];
+  const dotXY = rxX * eyX + rxY * eyY + rxZ * eyZ;
+  rxX -= dotXY * eyX;
+  rxY -= dotXY * eyY;
+  rxZ -= dotXY * eyZ;
+  let rxN = Math.hypot(rxX, rxY, rxZ);
+  let exX, exY, exZ;
+  if (rxN < 1e-6) {
+    let fbX = 1, fbY = 0, fbZ = 0;
+    if (Math.abs(fbX * eyX + fbY * eyY + fbZ * eyZ) > 0.9) {
+      fbX = 0; fbY = 0; fbZ = 1;
+    }
+    const dFb = fbX * eyX + fbY * eyY + fbZ * eyZ;
+    rxX = fbX - dFb * eyX;
+    rxY = fbY - dFb * eyY;
+    rxZ = fbZ - dFb * eyZ;
+    rxN = Math.max(Math.hypot(rxX, rxY, rxZ), 1e-6);
+  }
+  exX = rxX / rxN;
+  exY = rxY / rxN;
+  exZ = rxZ / rxN;
+
+  let ezX = exY * eyZ - exZ * eyY;
+  let ezY = exZ * eyX - exX * eyZ;
+  let ezZ = exX * eyY - exY * eyX;
+  const ezN = Math.hypot(ezX, ezY, ezZ);
+  if (ezN < 1e-6) {
+    ezX = 0; ezY = 0; ezZ = 1;
+  } else {
+    ezX /= ezN; ezY /= ezN; ezZ /= ezN;
+  }
+
+  // 1. 63 Palm-Canonical 3D coordinates (dims 0..62)
   let offset = 0;
   for (let i = 0; i < 21; i += 1) {
-    out[offset++] = rel[i][0] / maxDist;
-    out[offset++] = rel[i][1] / maxDist;
-    out[offset++] = rel[i][2] / maxDist;
+    const ux = u[i][0], uy = u[i][1], uz = u[i][2];
+    out[offset++] = ux * exX + uy * exY + uz * exZ;
+    out[offset++] = ux * eyX + uy * eyY + uz * eyZ;
+    out[offset++] = ux * ezX + uy * ezY + uz * ezZ;
   }
 
-  // 2. 14 normalized 3D joint flexion angles in [0, 1]
+  // 2. 14 normalized 3D joint flexion angles in [0, 1] (dims 63..76)
   for (let i = 0; i < JOINT_TRIPLETS.length; i += 1) {
     const [a, b, c] = JOINT_TRIPLETS[i];
-    const v1x = rel[a][0] - rel[b][0];
-    const v1y = rel[a][1] - rel[b][1];
-    const v1z = rel[a][2] - rel[b][2];
-    const v2x = rel[c][0] - rel[b][0];
-    const v2y = rel[c][1] - rel[b][1];
-    const v2z = rel[c][2] - rel[b][2];
-
-    const n1 = Math.hypot(v1x, v1y, v1z);
-    const n2 = Math.hypot(v2x, v2y, v2z);
-    const denom = n1 * n2;
+    const v1x = u[a][0] - u[b][0];
+    const v1y = u[a][1] - u[b][1];
+    const v1z = u[a][2] - u[b][2];
+    const v2x = u[c][0] - u[b][0];
+    const v2y = u[c][1] - u[b][1];
+    const v2z = u[c][2] - u[b][2];
+    const denom = Math.hypot(v1x, v1y, v1z) * Math.hypot(v2x, v2y, v2z);
     if (denom < 1e-8) {
       out[offset++] = 0.0;
     } else {
@@ -122,53 +179,62 @@ export function extractFeaturesFromCoords(coords) {
     }
   }
 
-  // 3. 30 occlusion-robust 2D vector features
-  const xyNorm = new Array(21);
-  for (let i = 0; i < 21; i += 1) {
-    xyNorm[i] = [rel[i][0] / max2d, rel[i][1] / max2d];
+  // 3. 5x 3D extension ratios (dims 77..81)
+  for (let i = 0; i < 5; i += 1) {
+    const tip = u[FINGERTIPS[i]];
+    const mcp = u[FINGER_MCPS[i]];
+    const tipW = Math.hypot(tip[0], tip[1], tip[2]);
+    const mcpW = Math.max(Math.hypot(mcp[0], mcp[1], mcp[2]), 0.15);
+    out[offset++] = clamp(tipW / mcpW, 0.0, 3.0);
   }
 
-  // 3a. 5x 2D extension ratios
+  // 4. 5x 3D hook ratios (dims 82..86)
   for (let i = 0; i < 5; i += 1) {
-    const tip = xyNorm[FINGERTIPS[i]];
-    const mcp = xyNorm[FINGER_MCPS[i]];
-    const tipWrist = Math.hypot(tip[0], tip[1]);
-    const mcpWrist = Math.max(Math.hypot(mcp[0], mcp[1]), 0.15);
-    out[offset++] = clamp(tipWrist / mcpWrist, 0.0, 3.0);
-  }
-
-  // 3b. 5x 2D hook/foreshortening ratios
-  for (let i = 0; i < 5; i += 1) {
-    const tip = xyNorm[FINGERTIPS[i]];
-    const pip = xyNorm[FINGER_PIPS[i]];
-    const mcp = xyNorm[FINGER_MCPS[i]];
-    const tipPip = Math.hypot(tip[0] - pip[0], tip[1] - pip[1]);
-    const pipMcp = Math.max(Math.hypot(pip[0] - mcp[0], pip[1] - mcp[1]), 0.08);
+    const tip = u[FINGERTIPS[i]];
+    const pip = u[FINGER_PIPS[i]];
+    const mcp = u[FINGER_MCPS[i]];
+    const tipPip = Math.hypot(tip[0] - pip[0], tip[1] - pip[1], tip[2] - pip[2]);
+    const pipMcp = Math.max(Math.hypot(pip[0] - mcp[0], pip[1] - mcp[1], pip[2] - mcp[2]), 0.08);
     out[offset++] = clamp(tipPip / pipMcp, 0.0, 3.0);
   }
 
-  // 3c. 10x pairwise 2D fingertip distances
+  // 5. 10x 3D pairwise fingertip distances (dims 87..96)
   for (let i = 0; i < 10; i += 1) {
-    const a = xyNorm[TIP_PAIR_A[i]];
-    const b = xyNorm[TIP_PAIR_B[i]];
-    out[offset++] = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const a = u[TIP_PAIR_A[i]];
+    const b = u[TIP_PAIR_B[i]];
+    out[offset++] = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   }
 
-  // 3d. 10x 2D palm-center-relative fingertip vectors
-  let palmX = 0;
-  let palmY = 0;
+  // 6. 4x 3D thumb-tip-to-knuckle distances d(4,5), d(4,9), d(4,13), d(4,17) (dims 97..100)
+  const t4 = u[4];
+  for (let i = 0; i < KNUCKLE_IDXS.length; i += 1) {
+    const k = u[KNUCKLE_IDXS[i]];
+    out[offset++] = Math.hypot(t4[0] - k[0], t4[1] - k[1], t4[2] - k[2]);
+  }
+
+  // 7. 5x 3D fingertip-to-palm-center distances (dims 101..105)
+  let palmX = 0, palmY = 0, palmZ = 0;
   for (let i = 0; i < PALM_IDXS.length; i += 1) {
-    palmX += xyNorm[PALM_IDXS[i]][0];
-    palmY += xyNorm[PALM_IDXS[i]][1];
+    const p = u[PALM_IDXS[i]];
+    palmX += p[0]; palmY += p[1]; palmZ += p[2];
   }
   palmX /= PALM_IDXS.length;
   palmY /= PALM_IDXS.length;
-
+  palmZ /= PALM_IDXS.length;
   for (let i = 0; i < 5; i += 1) {
-    const tip = xyNorm[FINGERTIPS[i]];
-    out[offset++] = tip[0] - palmX;
-    out[offset++] = tip[1] - palmY;
+    const tip = u[FINGERTIPS[i]];
+    out[offset++] = Math.hypot(tip[0] - palmX, tip[1] - palmY, tip[2] - palmZ);
   }
+
+  // 8. 1x 3D thumb-tip-to-index-PIP distance d(4,6) (dim 106)
+  out[offset++] = Math.hypot(t4[0] - u[6][0], t4[1] - u[6][1], t4[2] - u[6][2]);
+
+  // 9. 5x camera-space orientation cues (dims 107..111)
+  out[offset++] = eyY;
+  out[offset++] = Math.abs(eyX);
+  out[offset++] = eyZ;
+  out[offset++] = exY;
+  out[offset++] = Math.abs(ezZ);
 
   return out;
 }
@@ -235,19 +301,47 @@ function computeOodRatio(oodData, predIdx, feat) {
   const clsProtos = oodData.prototypes[predIdx];
   if (!clsProtos || !clsProtos.length) return 0;
 
+  const shapeDim = Math.min(oodData.shape_dim || SHAPE_DIM, clsProtos[0].length, feat.length);
   let minDist = Infinity;
+  let bestProto = clsProtos[0];
   for (let k = 0; k < clsProtos.length; k += 1) {
     const proto = clsProtos[k];
     let sq = 0;
-    for (let j = 0; j < FEATURE_DIM; j += 1) {
+    for (let j = 0; j < shapeDim; j += 1) {
       const diff = proto[j] - feat[j];
       sq += diff * diff;
     }
     const dist = Math.sqrt(sq);
-    if (dist < minDist) minDist = dist;
+    if (dist < minDist) {
+      minDist = dist;
+      bestProto = proto;
+    }
   }
   const radius = Math.max(oodData.radii[predIdx] || 1e-4, 1e-4);
-  return minDist / radius;
+  let effectiveRatio = minDist / radius;
+
+  // 360-degree-invariant per-finger Palm-Canonical anomaly check (catches 1 wrong finger at ANY angle)
+  const clsFingerRadii = oodData.finger_radii?.[predIdx];
+  if (Array.isArray(clsFingerRadii) && clsFingerRadii.length === FINGER_FEATURE_INDICES.length) {
+    const fingerScale = OOD_MAX_RATIO / OOD_FINGER_MAX_RATIO;
+    for (let f = 0; f < FINGER_FEATURE_INDICES.length; f += 1) {
+      const idxs = FINGER_FEATURE_INDICES[f];
+      let fSq = 0;
+      for (let m = 0; m < idxs.length; m += 1) {
+        const j = idxs[m];
+        if (j >= shapeDim) continue;
+        const diff = bestProto[j] - feat[j];
+        fSq += diff * diff;
+      }
+      const fRadius = Math.max(clsFingerRadii[f] || 1e-4, 1e-4);
+      const scaledFingerRatio = (Math.sqrt(fSq) / fRadius) * fingerScale;
+      if (scaledFingerRatio > effectiveRatio) {
+        effectiveRatio = scaledFingerRatio;
+      }
+    }
+  }
+
+  return effectiveRatio;
 }
 
 export class VslAiEngine {
@@ -287,8 +381,8 @@ export class VslAiEngine {
       onStatus("Đang tải bộ nhận diện...");
       const [ortMod, labelsRes, oodRes] = await Promise.all([
         import(`${ORT_WEB_CDN}/ort.min.mjs`),
-        fetch(this.labelsUrl),
-        fetch(this.oodUrl).catch(() => null),
+        fetch(this.labelsUrl, { cache: "no-store" }),
+        fetch(this.oodUrl, { cache: "no-store" }).catch(() => null),
       ]);
 
       if (!labelsRes.ok) {
@@ -313,7 +407,7 @@ export class VslAiEngine {
       this.ort = ort;
 
       onStatus("Đang nạp mô hình AI...");
-      const onnxResp = await fetch(this.onnxUrl);
+      const onnxResp = await fetch(this.onnxUrl, { cache: "no-store" });
       if (!onnxResp.ok) {
         throw new Error(`Không tải được ${this.onnxUrl} (HTTP ${onnxResp.status})`);
       }
@@ -489,7 +583,10 @@ export class VslAiEngine {
       return;
     }
 
-    const feat = extractFeaturesFromCoords(smoothed);
+    // Convert MediaPipe image-normalized (x/W, y/H, z/W) into isotropic physical coordinates
+    const aspect = (video.videoHeight || 480) / Math.max(video.videoWidth || 640, 1);
+    const isoCoords = smoothed.map((p) => [p[0], p[1] * aspect, p[2]]);
+    const feat = extractFeaturesFromCoords(isoCoords);
     const tensor = new this.ort.Tensor("float32", feat, [1, FEATURE_DIM]);
     const outputs = await this.session.run({ [this.inputName]: tensor });
     const outName = this.session.outputNames[0];
@@ -518,7 +615,9 @@ export class VslAiEngine {
     let secondIdx = 0;
     let bestProb = -1;
     let secondProb = -1;
+    let unknownIdx = -1;
     for (let c = 0; c < numClasses; c += 1) {
+      if (this.labels[c] === UNKNOWN_LABEL) unknownIdx = c;
       const v = avgProbs[c];
       if (v > bestProb) {
         secondProb = bestProb;
@@ -533,11 +632,19 @@ export class VslAiEngine {
 
     const predLabel = this.labels[predIdx];
     const conf = bestProb;
+    const unknownProb = unknownIdx >= 0 ? avgProbs[unknownIdx] : 0;
     const margin = secondIdx !== predIdx ? conf - secondProb : conf;
     const top2 = [
       { label: predLabel, prob: conf },
       ...(secondIdx !== predIdx ? [{ label: this.labels[secondIdx], prob: secondProb }] : []),
     ];
+    const rankedIdx = Array.from({ length: numClasses }, (_, idx) => idx)
+      .sort((a, b) => avgProbs[b] - avgProbs[a])
+      .slice(0, 3);
+    const top3 = rankedIdx.map((idx) => ({
+      label: this.labels[idx],
+      prob: avgProbs[idx],
+    }));
 
     let oodRatio = 0;
     let isOod = false;
@@ -551,7 +658,7 @@ export class VslAiEngine {
     let boxCaption = "Đang bắt ký hiệu...";
     let boxColor = "#5aa9ff";
 
-    if (predLabel === UNKNOWN_LABEL) {
+    if (predLabel === UNKNOWN_LABEL || unknownProb >= MAX_UNKNOWN_PROB) {
       this.predWindow.push(null);
       frameState = "unknown";
       boxCaption = "Chưa rõ dáng tay";
@@ -598,6 +705,7 @@ export class VslAiEngine {
         confidence: conf,
         oodRatio,
         top2,
+        top3,
         fps: this.fpsEma,
       });
       this.callbacks.onStablePrediction?.(topLabel, conf, oodRatio);
@@ -609,6 +717,7 @@ export class VslAiEngine {
         confidence: conf,
         oodRatio,
         top2,
+        top3,
         fps: this.fpsEma,
       });
     }
@@ -679,22 +788,10 @@ export class VslAiEngine {
     const pad = 14 * dpr;
     const x1 = clamp(minX - pad, 4, cw - 4);
     const y1 = clamp(minY - pad, 4, ch - 4);
-    const x2 = clamp(maxX + pad, 4, cw - 4);
-    const y2 = clamp(maxY + pad, 4, ch - 4);
 
-    // Rounded bounding box
     ctx.save();
-    ctx.strokeStyle = boxColor;
-    ctx.lineWidth = 2 * dpr;
-    ctx.beginPath();
-    if (ctx.roundRect) {
-      ctx.roundRect(x1, y1, x2 - x1, y2 - y1, 10 * dpr);
-    } else {
-      ctx.rect(x1, y1, x2 - x1, y2 - y1);
-    }
-    ctx.stroke();
 
-    // Label pill above box
+    // Label pill above hand (bounding box hidden on web camera)
     if (caption) {
       ctx.font = `700 ${Math.round(12 * dpr)}px "JetBrains Mono", monospace`;
       const tw = ctx.measureText(caption).width;

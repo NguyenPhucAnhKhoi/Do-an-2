@@ -15,3 +15,8 @@ Desktop.ini
 .idea/
 *.swp
 *.log
+
+# Large local training/benchmark datasets & archives (not for git/deploy)
+assets/synthetic/
+Data Set/
+*.zip

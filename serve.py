@@ -16,7 +16,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 BASE_DIR = Path(__file__).resolve().parent
-SPA_PREFIXES = ("/study", "/roadmap", "/speller")
+SPA_PREFIXES = ("/study", "/roadmap", "/speller", "/live")
 
 
 class SignTypeHandler(SimpleHTTPRequestHandler):
@@ -30,6 +30,7 @@ class SignTypeHandler(SimpleHTTPRequestHandler):
         ".onnx": "application/octet-stream",
         ".task": "application/octet-stream",
         ".svg": "image/svg+xml",
+        ".webp": "image/webp",
     }
 
     def do_GET(self) -> None:
@@ -41,14 +42,18 @@ class SignTypeHandler(SimpleHTTPRequestHandler):
             self.end_headers()
             return
 
-        # Clean root-level SPA sub-sites: /study, /roadmap, /speller
+        # Clean root-level SPA sub-sites: /study, /roadmap, /speller, /live
         if any(req_path == p or req_path.startswith(p + "/") for p in SPA_PREFIXES):
             self.path = "/web/index.html"
 
         super().do_GET()
 
     def end_headers(self) -> None:
-        self.send_header("Cache-Control", "no-cache")
+        ext = Path(urlsplit(self.path).path).suffix.lower()
+        if ext in (".webp", ".png", ".jpg", ".jpeg", ".svg", ".task", ".wasm"):
+            self.send_header("Cache-Control", "public, max-age=86400")
+        else:
+            self.send_header("Cache-Control", "no-cache, must-revalidate")
         super().end_headers()
 
 

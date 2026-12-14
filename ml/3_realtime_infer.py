@@ -26,26 +26,34 @@ import onnxruntime as ort
 from mediapipe.tasks import python as mp_python
 from mediapipe.tasks.python import vision
 
-from features import UNKNOWN_LABEL, extract_features_from_coords
+from features import (
+    FINGER_SHAPE_INDICES,
+    SHAPE_DIM,
+    UNKNOWN_LABEL,
+    apply_aspect_ratio,
+    extract_features_from_coords,
+)
 
-CONFIDENCE_THRESHOLD = 0.85
-# Slightly gentler threshold for self-occluded poses (e.g., hooked index 'X')
-CLASS_CONFIDENCE_THRESHOLDS: dict[str, float] = {"X": 0.72}
-# Optional runtime logit bias fine-tuning (default bias for 'X' is already baked into ONNX)
+CONFIDENCE_THRESHOLD = 0.72
+# Slightly gentler thresholds for self-occluded / spread poses (e.g., hooked 'X', spread 'V')
+CLASS_CONFIDENCE_THRESHOLDS: dict[str, float] = {"X": 0.62, "V": 0.66}
+# Optional runtime logit bias fine-tuning (default bias for 'X'/'V' is already baked into ONNX)
 RUNTIME_LOGIT_BIAS: dict[str, float] = {"X": 0.0}
 
-# Strict open-set rejection gates (rejects non-22-letter hand shapes cleanly)
-MIN_PROB_MARGIN = 0.25        # Top-1 probability must beat Top-2 by at least 25%
-OOD_MAX_RATIO = 1.25          # Lower = stricter (e.g. 1.10), higher = looser (e.g. 1.40)
+# Balanced 360-degree open-set rejection gates (high real-user sensitivity + wrong-finger rejection)
+MIN_PROB_MARGIN = 0.16        # Top-1 probability must beat Top-2 by at least 16%
+MAX_UNKNOWN_PROB = 0.32       # Reject if UNKNOWN class itself has >= 32% probability
+OOD_MAX_RATIO = 1.65          # Global 360-deg-invariant shape OOD safety gate
+OOD_FINGER_MAX_RATIO = 2.25   # Per-finger gross-outlier safety gate
 
-WINDOW_SIZE = 7
-MIN_VOTES = 4
+WINDOW_SIZE = 5
+MIN_VOTES = 3
 
 # Frame catching & landmark smoothing parameters
 MIN_DETECTION_CONF = 0.60
 MIN_PRESENCE_CONF = 0.60
 MIN_TRACKING_CONF = 0.60
-MOTION_VELOCITY_GATE = 0.045  # Skip unstable transition frames above this speed
+MOTION_VELOCITY_GATE = 0.060  # Skip unstable transition frames above this speed
 MIN_HAND_BBOX_RATIO = 0.08    # Ignore tiny/far background false detections
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -192,20 +200,55 @@ def load_classifier() -> tuple[ort.InferenceSession, str, list[str]]:
     return session, input_name, labels
 
 
-def load_ood_gate(labels: list[str]) -> tuple[np.ndarray | None, np.ndarray | None]:
-    """Load multi-prototype OOD centers and radii if available."""
+def load_ood_gate(
+    labels: list[str],
+) -> tuple[np.ndarray | None, np.ndarray | None, np.ndarray | None]:
+    """Load multi-prototype global + per-finger OOD centers and radii if available."""
     if not OOD_PROTOTYPES_PATH.exists():
-        return None, None
+        return None, None, None
     data = np.load(OOD_PROTOTYPES_PATH, allow_pickle=False)
     proto_labels = [str(lbl) for lbl in data["labels"].tolist()]
     if proto_labels != labels:
-        return None, None
-    return data["prototypes"].astype(np.float32), data["radii"].astype(np.float32)
+        return None, None, None
+    finger_radii = (
+        data["finger_radii"].astype(np.float32) if "finger_radii" in data.files else None
+    )
+    return data["prototypes"].astype(np.float32), data["radii"].astype(np.float32), finger_radii
+
+
+def compute_ood_ratio(
+    ood_prototypes: np.ndarray,
+    ood_radii: np.ndarray,
+    ood_finger_radii: np.ndarray | None,
+    pred_idx: int,
+    feat: np.ndarray,
+) -> float:
+    """Compute unified 360-deg-invariant global + per-finger shape OOD ratio."""
+    cls_protos = ood_prototypes[pred_idx]
+    shape_dim = min(SHAPE_DIM, cls_protos.shape[-1], len(feat))
+    feat_shape = feat[:shape_dim]
+    dists = np.linalg.norm(cls_protos[:, :shape_dim] - feat_shape[None, :], axis=1)
+    best_k = int(np.argmin(dists))
+    radius = max(float(ood_radii[pred_idx]), 1e-4)
+    effective_ratio = float(dists[best_k]) / radius
+
+    if ood_finger_radii is not None:
+        best_proto = cls_protos[best_k]
+        finger_scale = OOD_MAX_RATIO / OOD_FINGER_MAX_RATIO
+        for f_idx, feat_idxs in enumerate(FINGER_SHAPE_INDICES):
+            f_dist = float(np.linalg.norm(best_proto[feat_idxs] - feat_shape[feat_idxs]))
+            f_rad = max(float(ood_finger_radii[pred_idx, f_idx]), 1e-4)
+            scaled_ratio = (f_dist / f_rad) * finger_scale
+            if scaled_ratio > effective_ratio:
+                effective_ratio = scaled_ratio
+
+    return effective_ratio
 
 
 def main() -> None:
     session, input_name, labels = load_classifier()
-    ood_prototypes, ood_radii = load_ood_gate(labels)
+    ood_prototypes, ood_radii, ood_finger_radii = load_ood_gate(labels)
+    unknown_cls_idx = labels.index(UNKNOWN_LABEL) if UNKNOWN_LABEL in labels else -1
     cap = open_camera(0)
 
     smoother = LandmarkSmoother()
@@ -267,7 +310,9 @@ def main() -> None:
                         if is_moving:
                             draw_hand_and_box(frame, smooth_coords, (0, 210, 255), "STABILIZING...")
                         else:
-                            feat = extract_features_from_coords(smooth_coords)
+                            fh, fw = frame.shape[:2]
+                            iso_coords = apply_aspect_ratio(smooth_coords, fh, fw)
+                            feat = extract_features_from_coords(iso_coords)
                             input_tensor = feat[np.newaxis, :]
 
                             logits = session.run(None, {input_name: input_tensor})[0][0].copy()
@@ -285,6 +330,9 @@ def main() -> None:
                             second_idx = int(top2_idx[1]) if len(top2_idx) > 1 else pred_idx
                             pred_label = labels[pred_idx]
                             conf = float(avg_probs[pred_idx])
+                            unknown_prob = (
+                                float(avg_probs[unknown_cls_idx]) if unknown_cls_idx >= 0 else 0.0
+                            )
                             margin = conf - float(avg_probs[second_idx]) if second_idx != pred_idx else conf
                             display_conf = conf
                             top2_text = " | ".join(
@@ -292,20 +340,20 @@ def main() -> None:
                                 for i in top2_idx
                             )
 
-                            # OOD multi-prototype distance check
+                            # OOD global + per-finger multi-prototype distance check
                             ood_ratio = 0.0
                             is_ood = False
                             if ood_prototypes is not None and ood_radii is not None and pred_label != UNKNOWN_LABEL:
-                                dists = np.linalg.norm(ood_prototypes[pred_idx] - feat[None, :], axis=1)
-                                radius = max(float(ood_radii[pred_idx]), 1e-4)
-                                ood_ratio = float(np.min(dists)) / radius
+                                ood_ratio = compute_ood_ratio(
+                                    ood_prototypes, ood_radii, ood_finger_radii, pred_idx, feat
+                                )
                                 is_ood = ood_ratio > OOD_MAX_RATIO
 
                             threshold = CLASS_CONFIDENCE_THRESHOLDS.get(
                                 pred_label, CONFIDENCE_THRESHOLD
                             )
                             rejected_reason = ""
-                            if pred_label == UNKNOWN_LABEL:
+                            if pred_label == UNKNOWN_LABEL or unknown_prob >= MAX_UNKNOWN_PROB:
                                 pred_window.append(None)
                                 rejected_reason = "UNKNOWN"
                             elif is_ood:
