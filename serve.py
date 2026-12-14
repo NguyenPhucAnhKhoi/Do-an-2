@@ -16,7 +16,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 BASE_DIR = Path(__file__).resolve().parent
-SPA_PREFIXES = ("/study", "/roadmap", "/speller", "/live")
+SPA_PREFIXES = ("/study", "/roadmap", "/speller", "/live", "/certificate")
 
 
 class SignTypeHandler(SimpleHTTPRequestHandler):

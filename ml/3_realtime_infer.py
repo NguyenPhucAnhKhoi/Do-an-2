@@ -50,9 +50,9 @@ WINDOW_SIZE = 5
 MIN_VOTES = 3
 
 # Frame catching & landmark smoothing parameters
-MIN_DETECTION_CONF = 0.60
-MIN_PRESENCE_CONF = 0.60
-MIN_TRACKING_CONF = 0.60
+MIN_DETECTION_CONF = 0.55
+MIN_PRESENCE_CONF = 0.50
+MIN_TRACKING_CONF = 0.45
 MOTION_VELOCITY_GATE = 0.060  # Skip unstable transition frames above this speed
 MIN_HAND_BBOX_RATIO = 0.08    # Ignore tiny/far background false detections
 
@@ -76,7 +76,7 @@ HAND_CONNECTIONS = [
 class LandmarkSmoother:
     """Velocity-adaptive EMA smoother for 21 3D hand landmarks (One-Euro style)."""
 
-    def __init__(self, min_alpha: float = 0.35, max_alpha: float = 0.88, vel_scale: float = 12.0) -> None:
+    def __init__(self, min_alpha: float = 0.45, max_alpha: float = 0.94, vel_scale: float = 16.0) -> None:
         self.min_alpha = min_alpha
         self.max_alpha = max_alpha
         self.vel_scale = vel_scale
@@ -308,7 +308,7 @@ def main() -> None:
                         is_moving = velocity > MOTION_VELOCITY_GATE
 
                         if is_moving:
-                            draw_hand_and_box(frame, smooth_coords, (0, 210, 255), "STABILIZING...")
+                            draw_hand_and_box(frame, raw_coords, (0, 210, 255), "STABILIZING...")
                         else:
                             fh, fw = frame.shape[:2]
                             iso_coords = apply_aspect_ratio(smooth_coords, fh, fw)
@@ -377,7 +377,7 @@ def main() -> None:
                                 if stable_label != "..."
                                 else (rejected_reason or "UNKNOWN")
                             )
-                            draw_hand_and_box(frame, smooth_coords, box_color, box_caption)
+                            draw_hand_and_box(frame, raw_coords, box_color, box_caption)
                 else:
                     smoother.reset()
                     pred_window.clear()

@@ -308,7 +308,7 @@ export const LETTER_INFO = {
  *  - newLetters     : Các chữ cái mới được hướng dẫn chi tiết trước khi luyện (Giai đoạn 1)
  *  - practiceTokens : Chuỗi gõ luyện tập có gợi ý hình & 5 ngón (Giai đoạn 2)
  *  - examTokens     : Đề bài kiểm tra KHÁC bài luyện tập, kiểm tra độ thành thạo thực (Giai đoạn 3)
- *  - examTimeSec    : Thời gian đếm ngược hợp lý (~3.4–4.0 giây/ký hiệu)
+ *  - examTimeSec    : Thời gian chuẩn tham chiếu ở mức Trung bình (~3.1–3.6 giây/ký hiệu)
  */
 export const CURRICULUM = [
   {
@@ -325,7 +325,7 @@ export const CURRICULUM = [
         newLetters: ["A", "B"],
         practiceTokens: ["AA", "BB", "AB", "BA", "AAB", "BBA"],
         examTokens: ["BA", "AB", "BB", "AA", "BAB"],
-        examTimeSec: 45,
+        examTimeSec: 40,
         blindMode: false,
       },
       {
@@ -347,7 +347,7 @@ export const CURRICULUM = [
         newLetters: ["L", "I", "Y"],
         practiceTokens: ["LL", "II", "YY", "LA", "LY", "LI", "BI", "CAI"],
         examTokens: ["BI", "CO", "LY", "LOI", "LAY", "BAY", "COI"],
-        examTimeSec: 65,
+        examTimeSec: 60,
         blindMode: false,
       },
     ],
@@ -366,7 +366,7 @@ export const CURRICULUM = [
         newLetters: ["D", "E"],
         practiceTokens: ["DD", "EE", "DE", "BE", "DA", "LE", "DAY", "BEO"],
         examTokens: ["BA", "DE", "DO", "BE", "DEO", "DAI", "LEO"],
-        examTimeSec: 60,
+        examTimeSec: 55,
         blindMode: false,
       },
       {
@@ -377,7 +377,7 @@ export const CURRICULUM = [
         newLetters: ["U", "V"],
         practiceTokens: ["UU", "VV", "UV", "VU", "DU", "LU", "VUI", "DAU"],
         examTokens: ["VAY", "DAU", "CU", "VU", "VUI", "LUU", "VOI"],
-        examTimeSec: 65,
+        examTimeSec: 60,
         blindMode: false,
       },
       {
@@ -388,7 +388,7 @@ export const CURRICULUM = [
         newLetters: ["K", "R"],
         practiceTokens: ["KK", "RR", "KR", "RK", "KE", "RA", "KEO", "RAU", "ROI"],
         examTokens: ["KEU", "ROI", "KY", "REO", "KIEU", "RAU", "VUI"],
-        examTimeSec: 75,
+        examTimeSec: 70,
         blindMode: false,
       },
     ],
@@ -407,7 +407,7 @@ export const CURRICULUM = [
         newLetters: ["S", "T", "H"],
         practiceTokens: ["SS", "TT", "HH", "ST", "TH", "SAO", "TOT", "HOC", "HAY"],
         examTokens: ["SACH", "KHOE", "TOI", "SAO", "HAT", "SUA", "HIEU"],
-        examTimeSec: 85,
+        examTimeSec: 75,
         blindMode: false,
       },
       {
@@ -418,7 +418,7 @@ export const CURRICULUM = [
         newLetters: ["G", "P"],
         practiceTokens: ["GG", "PP", "GP", "PG", "GA", "PHO", "GAO", "PHA", "GHE"],
         examTokens: ["GOI", "PHO", "GHE", "PHU", "GAP", "GHI", "PHAT"],
-        examTimeSec: 80,
+        examTimeSec: 70,
         blindMode: false,
       },
       {
@@ -429,7 +429,7 @@ export const CURRICULUM = [
         newLetters: ["M", "N", "Q"],
         practiceTokens: ["MM", "NN", "QQ", "MN", "NQ", "ME", "NAM", "NHA", "QUA"],
         examTokens: ["QUEN", "MAN", "NANG", "QUA", "MUA", "MON", "QUY"],
-        examTimeSec: 80,
+        examTimeSec: 75,
         blindMode: false,
       },
     ],
@@ -448,7 +448,7 @@ export const CURRICULUM = [
         newLetters: ["X"],
         practiceTokens: ["XX", "XA", "XE", "KV", "KR", "ST", "XIN", "XANH"],
         examTokens: ["XEM", "XONG", "XUA", "ROI", "KHOE", "SACH", "XAY"],
-        examTimeSec: 85,
+        examTimeSec: 75,
         blindMode: false,
       },
       {
@@ -459,18 +459,18 @@ export const CURRICULUM = [
         newLetters: [],
         practiceTokens: ["XIN", "CHAO", "BAN", "TOI", "HOC", "KY", "HIEU"],
         examTokens: ["CAM", "ON", "RAT", "NHIEU", "VIET", "NAM"],
-        examTimeSec: 75,
+        examTimeSec: 65,
         blindMode: false,
       },
       {
         id: "s4-l12",
         num: "12",
         title: "Tổng kiểm tra 22 chữ cái VSL",
-        goal: "Luyện tổng hợp bảng chữ cái rồi vượt qua bài kiểm tra mù đủ 22 chữ cái trong 85 giây!",
+        goal: "Luyện tổng hợp bảng chữ cái rồi vượt qua bài kiểm tra mù đủ 22 chữ cái theo mức độ bạn chọn!",
         newLetters: [],
         practiceTokens: ["ABCD", "EGHI", "KLMN", "OPQR", "STUV", "XY"],
         examTokens: ["YXV", "UTS", "RQP", "ONM", "LKI", "HGE", "DCBA"],
-        examTimeSec: 85,
+        examTimeSec: 70,
         blindMode: true,
       },
     ],

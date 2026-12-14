@@ -201,15 +201,15 @@
   --brand-grad-light: linear-gradient(135deg, #c81e1e 0%, #be185d 52%, #5b21b6 100%);
 }
 
-[data-accent="titanium"] {
-  --brand-dark: #f8fafc;
-  --brand-dark-end: #889ab2;
-  --brand-dark-ink: #080b12;
-  --brand-grad-dark: linear-gradient(135deg, #ffffff 0%, #cbd5e1 48%, #889ab2 100%);
-  --brand-light: #334155;
-  --brand-light-end: #0f172a;
+[data-accent="signsense"] {
+  --brand-dark: #5aa9ff;
+  --brand-dark-end: #f7c234;
+  --brand-dark-ink: #071024;
+  --brand-grad-dark: linear-gradient(135deg, #3b82f6 0%, #38bdf8 46%, #f7c234 100%);
+  --brand-light: #1d4ed8;
+  --brand-light-end: #b9770e;
   --brand-light-ink: #ffffff;
-  --brand-grad-light: linear-gradient(135deg, #64748b 0%, #334155 50%, #0f172a 100%);
+  --brand-grad-light: linear-gradient(135deg, #1d4ed8 0%, #0369a1 48%, #b9770e 100%);
 }
 
 [data-accent="nebula"] {

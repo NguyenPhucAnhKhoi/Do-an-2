@@ -204,13 +204,13 @@ VSL_POSE_SPECS: dict[str, HandPoseSpec] = {
         pitch_x=15,
         roll_z=180,
     ),
-    # O: All 4 fingers curved touching thumb tip forming a closed O-ring (3/4 view)
+    # O: All 4 fingers curved touching thumb tip forming a closed round O-ring (matches O.png)
     "O": HandPoseSpec(
-        thumb=ThumbPose(abduct=18, opp=50, mcp=35, ip=35),
-        index=O_TOUCH,
-        middle=O_TOUCH,
-        ring=O_TOUCH,
-        pinky=O_TOUCH,
+        thumb=ThumbPose(abduct=24, opp=48, mcp=28, ip=28),
+        index=FingerPose(mcp=52, pip=58, dip=44, spread=0),
+        middle=FingerPose(mcp=52, pip=58, dip=44, spread=0),
+        ring=FingerPose(mcp=52, pip=58, dip=44, spread=0),
+        pinky=FingerPose(mcp=52, pip=58, dip=44, spread=0),
         yaw_y=-40,
     ),
     # P: Index pointing horizontally sideways, middle pointing straight down (~75 deg MCP flex) (matches P.png)
@@ -243,15 +243,15 @@ VSL_POSE_SPECS: dict[str, HandPoseSpec] = {
         yaw_y=25,
         roll_z=-90,
     ),
-    # S (VSL): Horizontal beak/pinch — index arched down touching straight extended thumb (matches S.png)
+    # S (VSL): All 4 fingers arched tightly over thumb IP joint (lm[3]), thumb TIP (lm[4]) extending straight out past fingertips (matches S.png)
     "S": HandPoseSpec(
-        thumb=ThumbPose(abduct=52, opp=20, mcp=6, ip=6),
-        index=FingerPose(mcp=42, pip=55, dip=38, spread=6),
-        middle=TIGHT_FIST,
-        ring=TIGHT_FIST,
-        pinky=TIGHT_FIST,
-        yaw_y=-25,
-        roll_z=-85,
+        thumb=ThumbPose(abduct=52, opp=22, mcp=5, ip=5),
+        index=FingerPose(mcp=64, pip=74, dip=52, spread=-2),
+        middle=FingerPose(mcp=64, pip=74, dip=52, spread=0),
+        ring=FingerPose(mcp=64, pip=74, dip=52, spread=2),
+        pinky=FingerPose(mcp=64, pip=74, dip=52, spread=4),
+        yaw_y=-35,
+        roll_z=0,
     ),
     # T (VSL): OK sign — index & thumb tips touching in a circle; middle, ring, pinky straight UP
     "T": HandPoseSpec(

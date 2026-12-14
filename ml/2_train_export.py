@@ -60,7 +60,7 @@ AUG_SCALE_JITTER = 0.08
 AUG_OCCLUSION_PROB = 0.16
 
 # Per-class loss weights and default output logit bias adjustments (baked into ONNX)
-CLASS_LOSS_WEIGHTS: dict[str, float] = {"C": 1.25, "S": 1.25, "V": 1.25, "X": 1.35, UNKNOWN_LABEL: 1.05}
+CLASS_LOSS_WEIGHTS: dict[str, float] = {"C": 1.25, "O": 1.25, "S": 1.25, "V": 1.25, "X": 1.35, UNKNOWN_LABEL: 1.05}
 DEFAULT_LOGIT_BIAS: dict[str, float] = {"X": 0.60, "V": 0.25, "C": 0.25}
 
 
@@ -99,9 +99,13 @@ class AugmentedHandDataset(Dataset):
                 lbl = self.label_names[cls_id]
                 is_dir = lbl in DIRECTIONAL_LABELS
                 is_unk = lbl == UNKNOWN_LABEL
+                # Exact 50% random 3D horizontal mirror guarantees 100% Left/Right-hand symmetry
+                base_c = self.coords[idx].copy()
+                if self.rng.random() < 0.5:
+                    base_c[:, 0] = -base_c[:, 0]
                 # Gentle incremental 3D rotation around already-diverse stored coords
                 aug_c = augment_coords(
-                    self.coords[idx],
+                    base_c,
                     rng=self.rng,
                     max_rot_x_deg=18.0 if is_dir else 45.0,
                     max_rot_y_deg=180.0,
@@ -109,10 +113,7 @@ class AugmentedHandDataset(Dataset):
                     jitter_std=AUG_JITTER_STD,
                     scale_jitter=AUG_SCALE_JITTER,
                     occlusion_prob=0.10 if is_unk else AUG_OCCLUSION_PROB,
-                    articulation_prob=0.0 if is_unk else 0.35,
-                    max_bend_deg=6.0,
-                    max_splay_deg=3.0,
-                    max_thumb_deg=4.5,
+                    articulation_prob=0.0,
                     finger_len_jitter=0.0 if is_unk else 0.07,
                     z_scale_range=(0.55, 1.35),
                 )

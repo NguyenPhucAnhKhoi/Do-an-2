@@ -31,9 +31,9 @@ from typing import Sequence
 
 import numpy as np
 
-SHAPE_DIM = 107
+SHAPE_DIM = 111
 ORIENT_DIM = 5
-FEATURE_DIM = SHAPE_DIM + ORIENT_DIM  # 112
+FEATURE_DIM = SHAPE_DIM + ORIENT_DIM  # 116
 
 # 22 unaccented Vietnamese Sign Language (VSL) alphabet letters
 VSL_LABELS: list[str] = [
@@ -75,14 +75,14 @@ _FINGER_GROUPS = [
     [17, 18, 19, 20],
 ]
 
-# Per-finger 360-degree-invariant feature slices inside Part A (indices 0..106)
+# Per-finger 360-degree-invariant feature slices inside Part A (indices 0..110)
 # Every single index here is 100% invariant to arbitrary 3D rotation (SO(3))!
 FINGER_SHAPE_INDICES: tuple[np.ndarray, ...] = (
-    np.array([*range(3, 15), 63, 64, 65, 77, 82, 87, 88, 89, 90, 97, 98, 99, 100, 101, 106], dtype=np.intp),  # Thumb
-    np.array([*range(15, 27), 66, 67, 68, 78, 83, 87, 91, 92, 93, 97, 102, 106], dtype=np.intp),              # Index
-    np.array([*range(27, 39), 69, 70, 71, 79, 84, 88, 91, 94, 95, 98, 103], dtype=np.intp),                   # Middle
-    np.array([*range(39, 51), 72, 73, 74, 80, 85, 89, 92, 94, 96, 99, 104], dtype=np.intp),                   # Ring
-    np.array([*range(51, 63), 75, 76, 81, 86, 90, 93, 95, 96, 100, 105], dtype=np.intp),                      # Pinky
+    np.array([*range(3, 15), 63, 64, 65, 77, 82, 87, 88, 89, 90, 97, 98, 99, 100, 101, 106, 107, 108, 109, 110], dtype=np.intp),  # Thumb
+    np.array([*range(15, 27), 66, 67, 68, 78, 83, 87, 91, 92, 93, 97, 102, 106, 107, 110], dtype=np.intp),                        # Index
+    np.array([*range(27, 39), 69, 70, 71, 79, 84, 88, 91, 94, 95, 98, 103, 108], dtype=np.intp),                                  # Middle
+    np.array([*range(39, 51), 72, 73, 74, 80, 85, 89, 92, 94, 96, 99, 104, 109], dtype=np.intp),                                  # Ring
+    np.array([*range(51, 63), 75, 76, 81, 86, 90, 93, 95, 96, 100, 105], dtype=np.intp),                                          # Pinky
 )
 # Backward-compatible aliases
 FINGER_FEATURE_INDICES = FINGER_SHAPE_INDICES
@@ -180,7 +180,24 @@ def extract_features_from_coords(coords: np.ndarray) -> np.ndarray:
     # 8. 1x 3D thumb-tip-to-index-PIP distance (dim 106)
     thumb_idx_pip = np.array([float(np.linalg.norm(u[4] - u[6]))], dtype=np.float32)
 
-    # 9. 5x camera-space orientation cues (dims 107..111)
+    # 8b. 4x 360-deg & L/R-invariant thumb-protrusion features (dims 107..110)
+    # Cleanly separates O (fingertips touch thumb TIP 4: d3>d4, cos~+0.92)
+    # from S (fingertips rest on thumb IP 3 while tip 4 sticks out: d3<d4, cos~+0.16)
+    d3_8_diff = float(np.linalg.norm(u[3] - u[8]) - np.linalg.norm(u[4] - u[8]))
+    d3_12_diff = float(np.linalg.norm(u[3] - u[12]) - np.linalg.norm(u[4] - u[12]))
+    d3_16_diff = float(np.linalg.norm(u[3] - u[16]) - np.linalg.norm(u[4] - u[16]))
+    v34 = u[4] - u[3]
+    v38 = u[8] - u[3]
+    v_denom = float(np.linalg.norm(v34) * np.linalg.norm(v38))
+    thumb_dir_cos = (
+        float(np.clip(float(np.dot(v34, v38)) / v_denom, -1.0, 1.0)) if v_denom > 1e-8 else 0.0
+    )
+    thumb_protrusion = np.array(
+        [d3_8_diff, d3_12_diff, d3_16_diff, thumb_dir_cos],
+        dtype=np.float32,
+    )
+
+    # 9. 5x camera-space orientation cues (dims 111..115)
     orient = np.array(
         [
             float(ey[1]),          # verticality (-1=up, 0=side, +1=down), yaw-invariant
@@ -202,6 +219,7 @@ def extract_features_from_coords(coords: np.ndarray) -> np.ndarray:
             thumb_knuckle_dists,
             palm_tip_dists,
             thumb_idx_pip,
+            thumb_protrusion,
             orient,
         ],
         axis=0,

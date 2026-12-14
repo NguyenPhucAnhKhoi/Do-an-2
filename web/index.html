@@ -22,7 +22,10 @@
           document.documentElement.setAttribute("data-theme", saved.theme);
         }
         if (saved && typeof saved.accent === "string" && /^[a-z0-9_-]+$/i.test(saved.accent)) {
-          document.documentElement.setAttribute("data-accent", saved.accent);
+          document.documentElement.setAttribute(
+            "data-accent",
+            saved.accent === "titanium" ? "signsense" : saved.accent
+          );
         }
       } catch (_) {}
     })();
@@ -36,6 +39,8 @@
   <div class="bg-aura" id="bgAura" aria-hidden="true"></div>
   <!-- Fixed lightweight particle & floating feedback layer -->
   <div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
+  <!-- Full-viewport 60fps Canvas Pyrotechnics Fireworks Layer -->
+  <canvas class="fireworks-canvas" id="fireworksCanvas" aria-hidden="true"></canvas>
 
   <!-- Minimalist Top Navigation Bar (56px) -->
   <header class="topbar">
@@ -133,7 +138,7 @@
               <button type="button" class="accent-opt" data-accent="solaris" style="--sw:linear-gradient(135deg,#fff066 0%,#ffae42 50%,#ff857a 100%);--sw-glow:#ffae42" title="Ánh nắng (Vàng chanh – Mật ong – Đào)"></button>
               <button type="button" class="accent-opt" data-accent="tropical" style="--sw:linear-gradient(135deg,#c8ff2e 0%,#16e07a 50%,#00c2ff 100%);--sw-glow:#16e07a" title="Nhiệt đới (Chanh – Ngọc – Xanh trời)"></button>
               <button type="button" class="accent-opt" data-accent="ruby" style="--sw:linear-gradient(135deg,#ff512f 0%,#dd2476 52%,#6d28d9 100%);--sw-glow:#dd2476" title="Phượng hoàng Đỏ (Đỏ cam – Đỏ Ruby – Tím sâu)"></button>
-              <button type="button" class="accent-opt" data-accent="titanium" style="--sw:linear-gradient(135deg,#f8fafc 0%,#94a3b8 55%,#334155 100%);--sw-glow:#cbd5e1" title="Bạch kim Titan"></button>
+              <button type="button" class="accent-opt" data-accent="signsense" style="--sw:linear-gradient(135deg,#2563eb 0%,#38bdf8 48%,#f7c234 100%);--sw-glow:#38bdf8" title="SignSense Chuẩn (Cobalt – Xanh băng – Vàng Sense)"></button>
               <button type="button" class="accent-opt" data-accent="nebula" style="--sw:linear-gradient(135deg,#ff4fa3 0%,#9333ea 50%,#0ea5e9 100%);--sw-glow:#a855f7" title="Tinh vân (Hồng – Tím – Xanh biển)"></button>
             </div>
           </div>
@@ -218,6 +223,32 @@
               <button class="mini-action" id="skipBtn" title="Bỏ qua ký hiệu hiện tại (Tab)">Bỏ qua</button>
               <button class="mini-action" id="restartBtn" title="Làm lại giai đoạn hiện tại (Esc)">Làm lại</button>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- GRADUATION REDIRECT STAGE (SHOWN IN STUDY TAB AFTER COMPLETING ALL 12 LESSONS) -->
+      <div class="study-grad-stage hidden" id="studyGradStage">
+        <div class="study-grad-card">
+          <div class="grad-emblem" aria-hidden="true">
+            <span class="grad-ring grad-ring-1"></span>
+            <span class="grad-ring grad-ring-2"></span>
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6m12 5h1.5a2.5 2.5 0 0 0 0-5H18M6 4h12v5a6 6 0 1 1-12 0V4Zm6 11v4m-4 2h8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <span class="grad-pill">★ HOÀN THÀNH 12/12 BÀI · THÀNH THẠO 22 CHỮ VSL</span>
+          <h2 class="study-grad-title">Bạn đã chinh phục trọn bộ giáo trình!</h2>
+          <p class="study-grad-desc">
+            Không cần quay lại từ Bài 01 nữa — giờ hãy chuyển sang <strong>Đánh vần tên</strong> để tự ghép tên của chính bạn và thực hành cùng AI nhé.
+          </p>
+          <div class="study-grad-actions">
+            <button type="button" class="btn-primary study-grad-cta" id="studyGradToSpellerBtn">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.5 11.7 7.6 16.8 9.3 11.7 11 10 16.1 8.3 11 3.2 9.3 8.3 7.6 10 2.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+              <span>Đánh vần tên của bạn ngay →</span>
+            </button>
+            <button type="button" class="btn-secondary" id="studyGradCelebrateBtn">🎓 Xem &amp; Tải Certificate</button>
+            <button type="button" class="btn-secondary" id="studyGradReviewBtn">Ôn lại bài bất kỳ</button>
           </div>
         </div>
       </div>
@@ -569,14 +600,17 @@
     <!-- ==================== VIEW 4: FREE AI LIVE TRANSLATOR & SANDBOX ==================== -->
     <section class="view" id="view-live">
       <div class="live-layout">
-        <!-- Left Column: Live Transcript Box + Dynamic Prediction Inspector -->
+        <!-- Left Column: Studio Transcript Console + AI Telemetry Dock -->
         <div class="live-left">
-          <!-- Free-Typing Transcript Card -->
+          <!-- Free-Typing Transcript Studio Card -->
           <div class="live-card live-transcript-card" id="liveTranscriptCard">
             <div class="live-card-head">
-              <div>
-                <span class="kicker accent-kicker">PHIÊN DỊCH KÝ HIỆU TỰ DO</span>
-                <h2 class="live-heading">Giơ tay bất kỳ chữ nào trong 22 chữ VSL</h2>
+              <div class="live-head-title">
+                <div class="live-kicker-row">
+                  <span class="kicker accent-kicker">PHIÊN DỊCH KÝ HIỆU TỰ DO</span>
+                  <span class="live-char-badge" id="liveCharCount">0 ký tự</span>
+                </div>
+                <h2 class="live-heading">Phiên dịch trực tiếp 22 chữ cái VSL</h2>
               </div>
               <button type="button" class="live-auto-toggle active" id="liveAutoAppendBtn" title="Tự động ghép chữ vào câu khi giữ yên dáng tay">
                 <span class="live-toggle-dot"></span>
@@ -584,44 +618,75 @@
               </button>
             </div>
 
-            <div class="live-output-box" id="liveOutputBox" aria-live="polite">
-              <div class="live-output-stream" id="liveTranscript">
-                <span class="live-placeholder">Bật webcam bên phải và giơ tay để AI tự động gõ chữ tại đây...</span>
+            <div class="live-output-shell" id="liveOutputShell">
+              <div class="live-output-box is-empty" id="liveOutputBox" aria-live="polite">
+                <div class="live-output-stream" id="liveTranscript">
+                  <div class="live-empty-state">
+                    <span class="live-empty-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none">
+                        <path d="M18 11V6a2 2 0 0 0-4 0v4m0-5V4a2 2 0 0 0-4 0v6m0-5a2 2 0 0 0-4 0v9l-1.5-1.5a2 2 0 0 0-2.8 2.8l4.7 4.7A4 4 0 0 0 9.2 21H14a6 6 0 0 0 6-6v-4a2 2 0 0 0-2 0Z" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                    </span>
+                    <span class="live-placeholder">Bật webcam bên phải và giơ tay để AI tự động gõ chữ tại đây...</span>
+                  </div>
+                </div>
               </div>
-            </div>
-
-            <div class="live-hold-track" title="Giữ yên dáng tay để chốt chữ">
-              <div class="live-hold-fill" id="liveHoldFill"></div>
+              <div class="live-hold-track" title="Giữ yên dáng tay để chốt chữ">
+                <div class="live-hold-fill" id="liveHoldFill"></div>
+              </div>
             </div>
 
             <div class="live-actions-bar">
               <div class="live-action-btns">
-                <button type="button" class="mini-action" id="liveSpaceBtn" title="Thêm dấu cách (Space)">Dấu cách</button>
-                <button type="button" class="mini-action" id="liveBackBtn" title="Xóa ký tự cuối (Backspace)">Xóa lùi</button>
-                <button type="button" class="mini-action" id="liveClearBtn" title="Xóa toàn bộ (Esc)">Xóa hết</button>
+                <button type="button" class="mini-action live-tool-btn" id="liveSpaceBtn" title="Thêm dấu cách (Space)">
+                  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 9.5v2h11v-2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span>Dấu cách</span>
+                  <kbd>Space</kbd>
+                </button>
+                <button type="button" class="mini-action live-tool-btn" id="liveBackBtn" title="Xóa ký tự cuối (Backspace)">
+                  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 4h7a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H6L2.2 8 6 4Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="m8.2 6.5 3 3m0-3-3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  <span>Xóa lùi</span>
+                  <kbd>⌫</kbd>
+                </button>
+                <button type="button" class="mini-action live-tool-btn is-danger" id="liveClearBtn" title="Xóa toàn bộ (Esc)">
+                  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 4.5h9M6 4.5V3.2a.7.7 0 0 1 .7-.7h2.6a.7.7 0 0 1 .7.7v1.3m1 0-.5 8a1 1 0 0 1-1 .9H6.5a1 1 0 0 1-1-.9l-.5-8" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span>Xóa hết</span>
+                  <kbd>Esc</kbd>
+                </button>
               </div>
               <button type="button" class="mini-action live-copy-btn" id="liveCopyBtn">
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5.5" y="5.5" width="7.5" height="8" rx="1.6" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 5.5V4a1.5 1.5 0 0 0-1.5-1.5H4.5A1.5 1.5 0 0 0 3 4v5.5A1.5 1.5 0 0 0 4.5 11h1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
                 <span id="liveCopyLabel">Sao chép</span>
               </button>
             </div>
           </div>
 
-          <!-- Real-Time AI Prediction Inspector (Big Letter + Reference Pose + Top-3 Bars) -->
+          <!-- Real-Time AI Telemetry Dock (Radial Hero Letter + Smart Reference Pose + Top-3 Meters) -->
           <div class="live-card live-inspector-card">
             <div class="live-pred-hero">
               <div class="live-letter-box" id="liveLetterBox">
+                <svg class="live-conf-svg" viewBox="0 0 100 100" aria-hidden="true">
+                  <circle class="live-conf-bg" cx="50" cy="50" r="42" />
+                  <circle class="live-conf-ring" id="liveConfRing" cx="50" cy="50" r="42" />
+                </svg>
                 <span class="live-big-letter" id="liveBigLetter">—</span>
                 <span class="live-big-conf" id="liveBigConf">0%</span>
               </div>
               <div class="live-ref-thumb" id="liveRefThumb">
                 <img id="liveRefImg" src="../assets/example/A.png" alt="Ảnh mẫu đối chiếu" class="hidden" />
-                <span class="live-ref-empty" id="liveRefEmpty">Mẫu</span>
+                <div class="live-ref-empty" id="liveRefEmpty">
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M18 11V6a2 2 0 0 0-4 0v4m0-5V4a2 2 0 0 0-4 0v6m0-5a2 2 0 0 0-4 0v9l-1.5-1.5a2 2 0 0 0-2.8 2.8l4.7 4.7A4 4 0 0 0 9.2 21H14a6 6 0 0 0 6-6v-4a2 2 0 0 0-2 0Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Ảnh mẫu</span>
+                </div>
+                <span class="live-ref-badge hidden" id="liveRefBadge">A</span>
               </div>
             </div>
 
             <div class="live-bars-col">
               <div class="live-bars-head">
-                <span class="kicker">DỰ ĐOÁN TRỰC TIẾP (TOP 3)</span>
+                <span class="kicker">TOP 3 DỰ ĐOÁN TRỰC TIẾP</span>
                 <span class="live-status-pill" id="liveStatusPill">Chờ tín hiệu</span>
               </div>
               <div class="live-top3-list" id="liveTop3List">
@@ -647,6 +712,130 @@
 
         <!-- Right Column: Persistent Webcam Slot -->
         <div class="live-cam-slot" id="liveCamSlot"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 5: DEDICATED GRADUATION CERTIFICATE (/certificate) ==================== -->
+    <section class="view" id="view-certificate">
+      <!-- Locked Gate shown if visiting /certificate before finishing all 12 lessons -->
+      <div class="cert-locked-wrap hidden" id="certLockedState">
+        <div class="study-grad-card">
+          <div class="grad-emblem" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <rect x="5" y="11" width="14" height="10" rx="2.5" stroke="currentColor" stroke-width="1.9"/>
+              <path d="M8 11V7.5a4 4 0 1 1 8 0V11" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <span class="grad-pill">CHỨNG NHẬN VSL 22 · CHƯA MỞ KHÓA</span>
+          <h2 class="study-grad-title">Hoàn thành đủ 12 bài để nhận Certificate</h2>
+          <p class="study-grad-desc" id="certLockedDesc">
+            Bạn đã hoàn thành 0/12 bài học. Hãy tiếp tục chinh phục các bài còn lại để mở khóa Chứng nhận Tốt nghiệp VSL 22 nhé!
+          </p>
+          <div class="study-grad-actions">
+            <button type="button" class="btn-primary study-grad-cta" id="certLockedGoBtn">Tiếp tục học ngay →</button>
+            <button type="button" class="btn-secondary" id="certLockedRoadmapBtn">Xem giáo trình 12 bài</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Full-Page 2-Column Certificate Studio -->
+      <div class="cert-page-layout" id="certStudio">
+        <aside class="cert-sidebar-card">
+          <div class="cert-side-head">
+            <div class="grad-emblem is-compact" aria-hidden="true">
+              <span class="grad-ring grad-ring-1"></span>
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6m12 5h1.5a2.5 2.5 0 0 0 0-5H18M6 4h12v5a6 6 0 1 1-12 0V4Zm6 11v4m-4 2h8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <div class="grad-cert-headtext">
+              <span class="grad-pill">★ TỐT NGHIỆP VSL 22 ★</span>
+              <h2 class="cert-side-title">Chứng nhận hoàn thành</h2>
+            </div>
+          </div>
+
+          <form class="cert-side-form" id="gradNameForm" autocomplete="off">
+            <label class="cert-field-lbl" for="gradNameInput">HỌ VÀ TÊN HỌC VIÊN</label>
+            <div class="cert-input-wrap">
+              <input
+                type="text"
+                id="gradNameInput"
+                class="cert-name-input"
+                maxlength="44"
+                placeholder="VD: Nguyễn Phúc Anh Khôi"
+                aria-label="Họ và tên trên chứng nhận"
+              />
+            </div>
+            <button type="submit" class="cert-apply-btn cert-issue-btn" id="gradApplyNameBtn">Tạo Certificate</button>
+            <p class="cert-lock-hint" id="certLockHint">⚠️ Kiểm tra kỹ chính tả — chỉ cấp và khóa tên 1 lần duy nhất.</p>
+          </form>
+
+          <div class="cert-style-row">
+            <span class="cert-field-lbl">PHONG CÁCH VĂN BẰNG</span>
+            <div class="cert-style-switch" id="certStyleSwitch" role="group" aria-label="Phong cách chứng nhận">
+              <button type="button" class="cert-style-btn active" data-cert-style="dark">Tối sang</button>
+              <button type="button" class="cert-style-btn" data-cert-style="ivory">Cổ điển</button>
+            </div>
+          </div>
+
+          <div class="cert-mini-kpis">
+            <div class="cert-mini-kpi">
+              <strong>12/12</strong>
+              <span>Bài học</span>
+            </div>
+            <div class="cert-mini-kpi">
+              <strong>22/22</strong>
+              <span>Chữ VSL</span>
+            </div>
+            <div class="cert-mini-kpi">
+              <strong id="certKpiAcc">100%</strong>
+              <span id="certKpiRank">Hạng S</span>
+            </div>
+          </div>
+
+          <div class="cert-side-actions">
+            <button type="button" class="btn-primary cert-dl-btn" id="gradDownloadBtn" disabled>
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3v9.5m0 0-3.5-3.5M10 12.5l3.5-3.5M3.5 15.5h13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Tải Certificate (.PNG)</span>
+            </button>
+            <button type="button" class="btn-secondary cert-speller-btn" id="gradSpellerBtn">
+              <span>✨ Đánh vần tên của bạn →</span>
+            </button>
+            <div class="cert-side-foot">
+              <button type="button" class="btn-secondary" id="gradFireworksBtn">🎉 Bắn pháo hoa</button>
+              <button type="button" class="btn-secondary" id="gradRoadmapBtn">Giáo trình</button>
+            </div>
+          </div>
+        </aside>
+
+        <div class="cert-stage-card">
+          <!-- Sealed placeholder shown BEFORE clicking "Tạo Certificate" -->
+          <div class="cert-sealed-stage" id="certSealedStage">
+            <div class="cert-sealed-frame">
+              <div class="cert-sealed-seal" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <rect x="5" y="11" width="14" height="10" rx="2.5" stroke="currentColor" stroke-width="1.9"/>
+                  <path d="M8 11V7.5a4 4 0 1 1 8 0V11" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <span class="grad-pill">VĂN BẰNG ĐANG NIÊM PHONG</span>
+              <h3 class="cert-sealed-title">Xác nhận họ tên để khởi tạo Certificate</h3>
+              <p class="cert-sealed-desc">
+                Chứng nhận hoàn thành <strong>VSL 22</strong> kèm mã xác thực riêng chỉ được tạo và hiển thị sau khi bạn nhập tên và bấm <strong>Tạo Certificate</strong> ở khung bên trái.
+              </p>
+              <div class="cert-sealed-skeleton" aria-hidden="true">
+                <span></span>
+                <span></span>
+                <span></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Revealed ONLY after name is confirmed & permanently locked -->
+          <div class="cert-preview-wrap hidden" id="certPreviewWrap">
+            <canvas id="certCanvas" width="1600" height="1130" aria-label="Chứng nhận hoàn thành khóa học VSL 22"></canvas>
+          </div>
+        </div>
       </div>
     </section>
   </main>

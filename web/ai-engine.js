@@ -8,12 +8,12 @@
  *   - ONNX Runtime Web (../sign_classifier.onnx + ../labels.json)
  *   - Sliding window (7 frames, >= 4 votes) + soft probability averaging
  *   - Strict open-set OOD multi-prototype distance gate (../ood_prototypes.json)
- *   - Real-time hand skeleton & bounding box overlay aligned with object-fit: cover
+ *   - Real-time square target-lock aim box around the tracked hand aligned with object-fit: cover
  */
 
-export const SHAPE_DIM = 107;
+export const SHAPE_DIM = 111;
 export const ORIENT_DIM = 5;
-export const FEATURE_DIM = SHAPE_DIM + ORIENT_DIM; // 112
+export const FEATURE_DIM = SHAPE_DIM + ORIENT_DIM; // 116
 export const UNKNOWN_LABEL = "UNKNOWN";
 
 export const CONFIDENCE_THRESHOLD = 0.72;
@@ -26,9 +26,9 @@ export const OOD_FINGER_MAX_RATIO = 2.25;
 export const WINDOW_SIZE = 5;
 export const MIN_VOTES = 3;
 
-const MIN_DETECTION_CONF = 0.6;
-const MIN_PRESENCE_CONF = 0.6;
-const MIN_TRACKING_CONF = 0.6;
+const MIN_DETECTION_CONF = 0.55;
+const MIN_PRESENCE_CONF = 0.50;
+const MIN_TRACKING_CONF = 0.45;
 const MOTION_VELOCITY_GATE = 0.06;
 const MIN_HAND_BBOX_RATIO = 0.08;
 
@@ -51,22 +51,13 @@ const KNUCKLE_IDXS = [5, 9, 13, 17];
 const TIP_PAIR_A = [4, 4, 4, 4, 8, 8, 8, 12, 12, 16];
 const TIP_PAIR_B = [8, 12, 16, 20, 12, 16, 20, 16, 20, 20];
 
-// 360-degree SO(3)-invariant per-finger Palm-Canonical feature slices inside Part A (0..106)
+// 360-degree SO(3)-invariant per-finger Palm-Canonical feature slices inside Part A (0..110)
 const FINGER_FEATURE_INDICES = [
-  [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 63, 64, 65, 77, 82, 87, 88, 89, 90, 97, 98, 99, 100, 101, 106],
-  [15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 66, 67, 68, 78, 83, 87, 91, 92, 93, 97, 102, 106],
-  [27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 69, 70, 71, 79, 84, 88, 91, 94, 95, 98, 103],
-  [39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 72, 73, 74, 80, 85, 89, 92, 94, 96, 99, 104],
+  [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 63, 64, 65, 77, 82, 87, 88, 89, 90, 97, 98, 99, 100, 101, 106, 107, 108, 109, 110],
+  [15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 66, 67, 68, 78, 83, 87, 91, 92, 93, 97, 102, 106, 107, 110],
+  [27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 69, 70, 71, 79, 84, 88, 91, 94, 95, 98, 103, 108],
+  [39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 72, 73, 74, 80, 85, 89, 92, 94, 96, 99, 104, 109],
   [51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 75, 76, 81, 86, 90, 93, 95, 96, 100, 105],
-];
-
-const HAND_CONNECTIONS = [
-  [0, 1], [1, 2], [2, 3], [3, 4],
-  [0, 5], [5, 6], [6, 7], [7, 8],
-  [5, 9], [9, 10], [10, 11], [11, 12],
-  [9, 13], [13, 14], [14, 15], [15, 16],
-  [13, 17], [17, 18], [18, 19], [19, 20],
-  [0, 17],
 ];
 
 function clamp(v, lo, hi) {
@@ -229,7 +220,25 @@ export function extractFeaturesFromCoords(coords) {
   // 8. 1x 3D thumb-tip-to-index-PIP distance d(4,6) (dim 106)
   out[offset++] = Math.hypot(t4[0] - u[6][0], t4[1] - u[6][1], t4[2] - u[6][2]);
 
-  // 9. 5x camera-space orientation cues (dims 107..111)
+  // 8b. 4x 360-deg & L/R-invariant thumb-protrusion features (dims 107..110: separates O vs S)
+  const t3 = u[3];
+  const u8 = u[8], u12 = u[12], u16 = u[16];
+  out[offset++] =
+    Math.hypot(t3[0] - u8[0], t3[1] - u8[1], t3[2] - u8[2]) -
+    Math.hypot(t4[0] - u8[0], t4[1] - u8[1], t4[2] - u8[2]);
+  out[offset++] =
+    Math.hypot(t3[0] - u12[0], t3[1] - u12[1], t3[2] - u12[2]) -
+    Math.hypot(t4[0] - u12[0], t4[1] - u12[1], t4[2] - u12[2]);
+  out[offset++] =
+    Math.hypot(t3[0] - u16[0], t3[1] - u16[1], t3[2] - u16[2]) -
+    Math.hypot(t4[0] - u16[0], t4[1] - u16[1], t4[2] - u16[2]);
+  const v34x = t4[0] - t3[0], v34y = t4[1] - t3[1], v34z = t4[2] - t3[2];
+  const v38x = u8[0] - t3[0], v38y = u8[1] - t3[1], v38z = u8[2] - t3[2];
+  const vDenom = Math.hypot(v34x, v34y, v34z) * Math.hypot(v38x, v38y, v38z);
+  out[offset++] =
+    vDenom > 1e-8 ? clamp((v34x * v38x + v34y * v38y + v34z * v38z) / vDenom, -1.0, 1.0) : 0.0;
+
+  // 9. 5x camera-space orientation cues (dims 111..115)
   out[offset++] = eyY;
   out[offset++] = Math.abs(eyX);
   out[offset++] = eyZ;
@@ -240,7 +249,7 @@ export function extractFeaturesFromCoords(coords) {
 }
 
 class LandmarkSmoother {
-  constructor(minAlpha = 0.35, maxAlpha = 0.88, velScale = 12.0) {
+  constructor(minAlpha = 0.45, maxAlpha = 0.94, velScale = 16.0) {
     this.minAlpha = minAlpha;
     this.maxAlpha = maxAlpha;
     this.velScale = velScale;
@@ -354,8 +363,10 @@ export class VslAiEngine {
     this.ready = false;
     this.loadingPromise = null;
     this.running = false;
-    this.inferBusy = false;
+    this.classifyBusy = false;
     this.rafId = null;
+    this.vfcId = null;
+    this.delegate = "unknown";
 
     this.ort = null;
     this.landmarker = null;
@@ -367,10 +378,43 @@ export class VslAiEngine {
     this.smoother = new LandmarkSmoother();
     this.predWindow = [];
     this.probWindow = [];
+    this.sessionEpoch = 0;
+
     this.lastVideoTime = -1;
+    this.lastPresentedFrames = -1;
     this.lastTimestampMs = 0;
     this.fpsEma = 30;
     this.prevFrameMs = 0;
+
+    // Decoupled visual overlay state (drawn synchronously before async ONNX)
+    this.latestDrawCoords = null;
+    this.lastBoxColor = "#5aa9ff";
+    this.lastBoxCaption = "";
+    this.lastFrameState = "catching";
+    this.lastConf = 0;
+    this._lockPulseUntil = 0;
+    this._wasStable = false;
+    this._smoothBox = null;
+    this._visualPrev = null;
+
+    // Reusable buffers to avoid per-frame GC stalls
+    this._rawCoords = Array.from({ length: 21 }, () => [0, 0, 0]);
+    this._drawCoords = Array.from({ length: 21 }, () => [0, 0, 0]);
+    this._isoCoords = Array.from({ length: 21 }, () => [0, 0, 0]);
+
+    // Cached DOM layout & CSS color (zero getBoundingClientRect / getComputedStyle per frame)
+    this._accentColor = "#22e58b";
+    this._accentEndColor = "#0ea5e9";
+    this._layoutDirty = true;
+    this._layout = { cw: 0, ch: 0, dpr: 1, vw: 0, vh: 0, offX: 0, offY: 0, drawW: 0, drawH: 0 };
+    this._cachedCaption = "";
+    this._cachedCaptionFont = "";
+    this._cachedCaptionW = 0;
+    this._resizeObserver = null;
+    this._themeObserver = null;
+    this._onWindowResize = () => {
+      this._layoutDirty = true;
+    };
   }
 
   async init(onStatus = () => {}) {
@@ -436,9 +480,12 @@ export class VslAiEngine {
 
       try {
         this.landmarker = await createLandmarker("GPU");
+        this.delegate = "GPU";
       } catch (_) {
         this.landmarker = await createLandmarker("CPU");
+        this.delegate = "CPU";
       }
+      console.info(`[VslAiEngine] Ready (MediaPipe delegate: ${this.delegate})`);
 
       this.ready = true;
       onStatus("AI đã sẵn sàng");
@@ -452,10 +499,64 @@ export class VslAiEngine {
     }
   }
 
+  invalidateLayout() {
+    this._layoutDirty = true;
+  }
+
   resetWindows() {
+    this.sessionEpoch += 1;
     this.smoother.reset();
+    this._visualPrev = null;
+    this._smoothBox = null;
+    this._wasStable = false;
+    this._lockPulseUntil = 0;
     this.predWindow.length = 0;
     this.probWindow.length = 0;
+    this.lastBoxCaption = "";
+    this.lastBoxColor = "#5aa9ff";
+    this.lastFrameState = "catching";
+    this.lastConf = 0;
+  }
+
+  _refreshThemeColor() {
+    this._accentColor = this._getCssColor("--accent", "#22e58b");
+    this._accentEndColor = this._getCssColor("--accent-end", this._accentColor);
+  }
+
+  _attachObservers() {
+    this._detachObservers();
+    this._refreshThemeColor();
+
+    if (typeof ResizeObserver !== "undefined") {
+      this._resizeObserver = new ResizeObserver(() => {
+        this._layoutDirty = true;
+      });
+      if (this.canvasEl) this._resizeObserver.observe(this.canvasEl);
+      if (this.videoEl) this._resizeObserver.observe(this.videoEl);
+    }
+    window.addEventListener("resize", this._onWindowResize, { passive: true });
+
+    if (typeof MutationObserver !== "undefined" && document?.documentElement) {
+      this._themeObserver = new MutationObserver(() => {
+        this._refreshThemeColor();
+      });
+      this._themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["data-accent", "data-theme", "style"],
+      });
+    }
+  }
+
+  _detachObservers() {
+    if (this._resizeObserver) {
+      this._resizeObserver.disconnect();
+      this._resizeObserver = null;
+    }
+    if (this._themeObserver) {
+      this._themeObserver.disconnect();
+      this._themeObserver = null;
+    }
+    window.removeEventListener("resize", this._onWindowResize);
   }
 
   start(videoEl, canvasEl, callbacks = {}) {
@@ -466,41 +567,128 @@ export class VslAiEngine {
     this.running = true;
     this.videoEl = videoEl;
     this.canvasEl = canvasEl;
-    this.ctx = canvasEl ? canvasEl.getContext("2d") : null;
+    this.ctx = canvasEl ? canvasEl.getContext("2d", { alpha: true }) : null;
     this.callbacks = callbacks;
     this.lastVideoTime = -1;
+    this.lastPresentedFrames = -1;
     this.prevFrameMs = performance.now();
+    this._layoutDirty = true;
+    this.latestDrawCoords = null;
     this.resetWindows();
+    this._attachObservers();
 
-    const loop = () => {
-      if (!this.running) return;
+    // Prefer requestVideoFrameCallback for exact video-frame-to-canvas compositor sync
+    if (videoEl && typeof videoEl.requestVideoFrameCallback === "function") {
+      const onVideoFrame = (now, metadata) => {
+        if (!this.running) return;
+        this.vfcId = videoEl.requestVideoFrameCallback(onVideoFrame);
+        this._tick(now, metadata);
+      };
+      this.vfcId = videoEl.requestVideoFrameCallback(onVideoFrame);
+    } else {
+      const loop = (now) => {
+        if (!this.running) return;
+        this.rafId = requestAnimationFrame(loop);
+        this._tick(now, null);
+      };
       this.rafId = requestAnimationFrame(loop);
-      this._tick();
-    };
-    this.rafId = requestAnimationFrame(loop);
+    }
   }
 
   stop() {
     this.running = false;
+    if (this.vfcId !== null && this.videoEl && typeof this.videoEl.cancelVideoFrameCallback === "function") {
+      try {
+        this.videoEl.cancelVideoFrameCallback(this.vfcId);
+      } catch (_) {}
+      this.vfcId = null;
+    }
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+    this._detachObservers();
+    this.latestDrawCoords = null;
     this.resetWindows();
     if (this.ctx && this.canvasEl) {
       this.ctx.clearRect(0, 0, this.canvasEl.width, this.canvasEl.height);
     }
   }
 
-  _tick() {
+  _updateVisualCoords(rawCoords) {
+    const out = this._drawCoords;
+    if (!this._visualPrev) {
+      this._visualPrev = Array.from({ length: 21 }, (_, i) => [
+        rawCoords[i][0],
+        rawCoords[i][1],
+        rawCoords[i][2],
+      ]);
+      for (let i = 0; i < 21; i += 1) {
+        out[i][0] = rawCoords[i][0];
+        out[i][1] = rawCoords[i][1];
+        out[i][2] = rawCoords[i][2];
+      }
+      return out;
+    }
+
+    // Zero-lag visual filter: alpha = 1.0 on any real movement (>= 0.004), gentle micro-jitter damping only when still
+    let moveSum = 0;
+    for (let i = 0; i < 21; i += 1) {
+      moveSum += Math.hypot(
+        rawCoords[i][0] - this._visualPrev[i][0],
+        rawCoords[i][1] - this._visualPrev[i][1]
+      );
+    }
+    const meanMove = moveSum / 21;
+    let alpha = 1.0;
+    if (meanMove <= 0.0015) {
+      alpha = 0.65;
+    } else if (meanMove < 0.004) {
+      alpha = 0.65 + ((meanMove - 0.0015) / 0.0025) * 0.35;
+    }
+
+    if (alpha >= 0.999) {
+      for (let i = 0; i < 21; i += 1) {
+        const rx = rawCoords[i][0];
+        const ry = rawCoords[i][1];
+        const rz = rawCoords[i][2];
+        out[i][0] = rx;
+        out[i][1] = ry;
+        out[i][2] = rz;
+        this._visualPrev[i][0] = rx;
+        this._visualPrev[i][1] = ry;
+        this._visualPrev[i][2] = rz;
+      }
+    } else {
+      const inv = 1.0 - alpha;
+      for (let i = 0; i < 21; i += 1) {
+        const sx = alpha * rawCoords[i][0] + inv * this._visualPrev[i][0];
+        const sy = alpha * rawCoords[i][1] + inv * this._visualPrev[i][1];
+        const sz = alpha * rawCoords[i][2] + inv * this._visualPrev[i][2];
+        out[i][0] = sx;
+        out[i][1] = sy;
+        out[i][2] = sz;
+        this._visualPrev[i][0] = sx;
+        this._visualPrev[i][1] = sy;
+        this._visualPrev[i][2] = sz;
+      }
+    }
+    return out;
+  }
+
+  _tick(now, metadata) {
     const video = this.videoEl;
     if (!video || video.readyState < 2 || video.videoWidth === 0) return;
-    if (video.currentTime === this.lastVideoTime || this.inferBusy) return;
 
-    this.lastVideoTime = video.currentTime;
-    this.inferBusy = true;
+    if (metadata && typeof metadata.presentedFrames === "number") {
+      if (metadata.presentedFrames === this.lastPresentedFrames) return;
+      this.lastPresentedFrames = metadata.presentedFrames;
+    } else {
+      if (video.currentTime === this.lastVideoTime) return;
+      this.lastVideoTime = video.currentTime;
+    }
 
-    const nowMs = performance.now();
+    const nowMs = typeof now === "number" && now > 0 ? now : performance.now();
     const dtSec = Math.max((nowMs - this.prevFrameMs) / 1000, 1e-4);
     this.prevFrameMs = nowMs;
     this.fpsEma = 0.9 * this.fpsEma + 0.1 * (1 / dtSec);
@@ -509,20 +697,19 @@ export class VslAiEngine {
     if (ts <= this.lastTimestampMs) ts = this.lastTimestampMs + 1;
     this.lastTimestampMs = ts;
 
-    this._processFrame(video, ts)
-      .catch((err) => {
-        console.error("[VslAiEngine] frame error:", err);
-      })
-      .finally(() => {
-        this.inferBusy = false;
-      });
+    try {
+      this._processFrameSync(video, ts, dtSec);
+    } catch (err) {
+      console.error("[VslAiEngine] frame error:", err);
+    }
   }
 
-  async _processFrame(video, timestampMs) {
+  _processFrameSync(video, timestampMs, dtSec) {
     const result = this.landmarker.detectForVideo(video, timestampMs);
     const hasHand = result && result.landmarks && result.landmarks.length > 0;
 
     if (!hasHand) {
+      this.latestDrawCoords = null;
       this.resetWindows();
       this._clearOverlay();
       this.callbacks.onFrameState?.({
@@ -542,12 +729,14 @@ export class VslAiEngine {
     let maxX = 0;
     let minY = 1;
     let maxY = 0;
-    const rawCoords = new Array(21);
+    const rawCoords = this._rawCoords;
     for (let i = 0; i < 21; i += 1) {
       const mx = 1.0 - rawLm[i].x;
       const my = rawLm[i].y;
       const mz = rawLm[i].z;
-      rawCoords[i] = [mx, my, mz];
+      rawCoords[i][0] = mx;
+      rawCoords[i][1] = my;
+      rawCoords[i][2] = mz;
       if (mx < minX) minX = mx;
       if (mx > maxX) maxX = mx;
       if (my < minY) minY = my;
@@ -556,6 +745,7 @@ export class VslAiEngine {
 
     const span = Math.max(maxX - minX, maxY - minY);
     if (span < MIN_HAND_BBOX_RATIO) {
+      this.latestDrawCoords = null;
       this.resetWindows();
       this._clearOverlay();
       this.callbacks.onFrameState?.({
@@ -569,9 +759,20 @@ export class VslAiEngine {
       return;
     }
 
+    // 1. Update zero-lag visual coordinates and draw SYNCHRONOUSLY in the exact same paint frame!
+    const drawCoords = this._updateVisualCoords(rawCoords);
+    this.latestDrawCoords = drawCoords;
+
+    // 2. Update classifier smoother & normalize motion velocity to 30fps baseline
     const { smoothed, velocity } = this.smoother.update(rawCoords);
-    if (velocity > MOTION_VELOCITY_GATE) {
-      this._drawOverlay(smoothed, "#f5a524", "Đang ổn định tay...");
+    const normVelocity = velocity * (0.03333 / clamp(dtSec, 0.01, 0.1));
+    if (normVelocity > MOTION_VELOCITY_GATE) {
+      this.lastBoxColor = "#f5a524";
+      this.lastBoxCaption = "Đang ổn định tay...";
+      this.lastFrameState = "moving";
+      this.lastConf = 0;
+      this._wasStable = false;
+      this._drawOverlay(drawCoords, this.lastBoxColor, this.lastBoxCaption);
       this.callbacks.onFrameState?.({
         state: "moving",
         label: "…",
@@ -583,12 +784,37 @@ export class VslAiEngine {
       return;
     }
 
-    // Convert MediaPipe image-normalized (x/W, y/H, z/W) into isotropic physical coordinates
+    // Paint skeleton immediately before launching async ONNX classifier (0ms async overlay delay!)
+    this._drawOverlay(drawCoords, this.lastBoxColor, this.lastBoxCaption);
+
+    if (this.classifyBusy) return;
+
+    // 3. Extract 116-dim feature vector synchronously (<0.03ms) and run ONNX non-blocking
     const aspect = (video.videoHeight || 480) / Math.max(video.videoWidth || 640, 1);
-    const isoCoords = smoothed.map((p) => [p[0], p[1] * aspect, p[2]]);
+    const isoCoords = this._isoCoords;
+    for (let i = 0; i < 21; i += 1) {
+      isoCoords[i][0] = smoothed[i][0];
+      isoCoords[i][1] = smoothed[i][1] * aspect;
+      isoCoords[i][2] = smoothed[i][2];
+    }
     const feat = extractFeaturesFromCoords(isoCoords);
+    const epoch = this.sessionEpoch;
+    this.classifyBusy = true;
+
+    this._classifyAsync(feat, epoch)
+      .catch((err) => {
+        console.error("[VslAiEngine] classify error:", err);
+      })
+      .finally(() => {
+        this.classifyBusy = false;
+      });
+  }
+
+  async _classifyAsync(feat, epoch) {
     const tensor = new this.ort.Tensor("float32", feat, [1, FEATURE_DIM]);
     const outputs = await this.session.run({ [this.inputName]: tensor });
+    if (!this.running || epoch !== this.sessionEpoch) return;
+
     const outName = this.session.outputNames[0];
     const logits = outputs[outName].data;
     const probs = softmax(logits);
@@ -694,11 +920,24 @@ export class VslAiEngine {
       }
     }
 
+    const prevCaption = this.lastBoxCaption;
+    const prevColor = this.lastBoxColor;
+
     if (topLabel && topCount >= MIN_VOTES) {
       frameState = "stable";
-      boxColor = this._getCssColor("--accent", "#22e58b");
-      boxCaption = `${topLabel} (${Math.round(conf * 100)}%)`;
-      this._drawOverlay(smoothed, boxColor, boxCaption);
+      boxColor = this._accentColor;
+      boxCaption = `${topLabel} · ${Math.round(conf * 100)}%`;
+      if (!this._wasStable) {
+        this._lockPulseUntil = performance.now() + 340;
+      }
+      this._wasStable = true;
+      this.lastFrameState = frameState;
+      this.lastConf = conf;
+      this.lastBoxColor = boxColor;
+      this.lastBoxCaption = boxCaption;
+      if ((boxCaption !== prevCaption || boxColor !== prevColor) && this.latestDrawCoords) {
+        this._drawOverlay(this.latestDrawCoords, boxColor, boxCaption);
+      }
       this.callbacks.onFrameState?.({
         state: frameState,
         label: topLabel,
@@ -710,7 +949,14 @@ export class VslAiEngine {
       });
       this.callbacks.onStablePrediction?.(topLabel, conf, oodRatio);
     } else {
-      this._drawOverlay(smoothed, boxColor, boxCaption);
+      this._wasStable = false;
+      this.lastFrameState = frameState;
+      this.lastConf = conf;
+      this.lastBoxColor = boxColor;
+      this.lastBoxCaption = boxCaption;
+      if ((boxCaption !== prevCaption || boxColor !== prevColor) && this.latestDrawCoords) {
+        this._drawOverlay(this.latestDrawCoords, boxColor, boxCaption);
+      }
       this.callbacks.onFrameState?.({
         state: frameState,
         label: predLabel === UNKNOWN_LABEL ? "?" : predLabel,
@@ -737,39 +983,73 @@ export class VslAiEngine {
     this.ctx.clearRect(0, 0, this.canvasEl.width, this.canvasEl.height);
   }
 
-  _drawOverlay(coords, boxColor, caption) {
-    const canvas = this.canvasEl;
-    const video = this.videoEl;
-    const ctx = this.ctx;
-    if (!canvas || !video || !ctx) return;
+  _ensureLayout(canvas, video) {
+    const vw = video.videoWidth || 640;
+    const vh = video.videoHeight || 480;
+    const lay = this._layout;
+    if (!this._layoutDirty && lay.cw > 1 && lay.ch > 1 && lay.vw === vw && lay.vh === vh) {
+      return lay;
+    }
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const cw = Math.max(1, Math.round(canvas.clientWidth * dpr));
-    const ch = Math.max(1, Math.round(canvas.clientHeight * dpr));
+    const vRect = video.getBoundingClientRect();
+    const cRect = canvas.getBoundingClientRect();
+    const cCssW = cRect.width || canvas.clientWidth || 1;
+    const cCssH = cRect.height || canvas.clientHeight || 1;
+    const cw = Math.max(1, Math.round(cCssW * dpr));
+    const ch = Math.max(1, Math.round(cCssH * dpr));
     if (canvas.width !== cw || canvas.height !== ch) {
       canvas.width = cw;
       canvas.height = ch;
     }
 
-    ctx.clearRect(0, 0, cw, ch);
-
-    // Match exact rendered video box & CSS object-fit: cover mapping
-    const vRect = video.getBoundingClientRect();
-    const cRect = canvas.getBoundingClientRect();
-    const vBoxW = (vRect.width || canvas.clientWidth) * dpr;
-    const vBoxH = (vRect.height || canvas.clientHeight) * dpr;
+    const vBoxW = (vRect.width || cCssW) * dpr;
+    const vBoxH = (vRect.height || cCssH) * dpr;
     const vLeft = (vRect.left - cRect.left) * dpr;
     const vTop = (vRect.top - cRect.top) * dpr;
-
-    const vw = video.videoWidth || 640;
-    const vh = video.videoHeight || 480;
     const scale = Math.max(vBoxW / vw, vBoxH / vh);
     const drawW = vw * scale;
     const drawH = vh * scale;
     const offX = vLeft + (vBoxW - drawW) * 0.5;
     const offY = vTop + (vBoxH - drawH) * 0.5;
 
-    const pts = new Array(21);
+    lay.cw = cw;
+    lay.ch = ch;
+    lay.dpr = dpr;
+    lay.vw = vw;
+    lay.vh = vh;
+    lay.offX = offX;
+    lay.offY = offY;
+    lay.drawW = drawW;
+    lay.drawH = drawH;
+    this._layoutDirty = false;
+    return lay;
+  }
+
+  _traceRoundedRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    if (ctx.roundRect) {
+      ctx.roundRect(x, y, w, h, r);
+    } else {
+      const rad = Math.min(r, w * 0.5, h * 0.5);
+      ctx.moveTo(x + rad, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rad);
+      ctx.arcTo(x + w, y + h, x, y + h, rad);
+      ctx.arcTo(x, y + h, x, y, rad);
+      ctx.arcTo(x, y, x + w, y, rad);
+      ctx.closePath();
+    }
+  }
+
+  _drawOverlay(coords, boxColor, caption) {
+    const canvas = this.canvasEl;
+    const video = this.videoEl;
+    const ctx = this.ctx;
+    if (!canvas || !video || !ctx) return;
+
+    const { cw, ch, dpr, offX, offY, drawW, drawH } = this._ensureLayout(canvas, video);
+    ctx.clearRect(0, 0, cw, ch);
+
     let minX = Infinity;
     let minY = Infinity;
     let maxX = -Infinity;
@@ -778,63 +1058,265 @@ export class VslAiEngine {
     for (let i = 0; i < 21; i += 1) {
       const px = offX + coords[i][0] * drawW;
       const py = offY + coords[i][1] * drawH;
-      pts[i] = [px, py];
       if (px < minX) minX = px;
       if (py < minY) minY = py;
       if (px > maxX) maxX = px;
       if (py > maxY) maxY = py;
     }
 
-    const pad = 14 * dpr;
-    const x1 = clamp(minX - pad, 4, cw - 4);
-    const y1 = clamp(minY - pad, 4, ch - 4);
+    // Anatomy-calibrated tight padding proportional to real palm thickness (hugs hand closely)
+    const p0x = offX + coords[0][0] * drawW;
+    const p0y = offY + coords[0][1] * drawH;
+    const p5x = offX + coords[5][0] * drawW;
+    const p5y = offY + coords[5][1] * drawH;
+    const p9x = offX + coords[9][0] * drawW;
+    const p9y = offY + coords[9][1] * drawH;
+    const p17x = offX + coords[17][0] * drawW;
+    const p17y = offY + coords[17][1] * drawH;
+    const palmPx = Math.max(
+      Math.hypot(p5x - p17x, p5y - p17y),
+      Math.hypot(p0x - p9x, p0y - p9y) * 0.72
+    );
+
+    const isStable = this.lastFrameState === "stable";
+    const isError = this.lastFrameState === "ood" || this.lastFrameState === "unknown";
+    const isScanning = this.lastFrameState === "catching" || this.lastFrameState === "moving";
+    const lockTighten = isStable ? -2.2 * dpr : 0;
+
+    const padX = clamp(palmPx * 0.25, 8 * dpr, 16 * dpr) + lockTighten;
+    const padTop = clamp(palmPx * 0.22, 8 * dpr, 15 * dpr) + lockTighten;
+    const padBot = clamp(palmPx * 0.16, 7 * dpr, 13 * dpr) + lockTighten;
+
+    const rawW = maxX - minX + padX * 2;
+    const rawH = maxY - minY + padTop + padBot;
+    const margin = 6 * dpr;
+    const maxW = Math.max(48 * dpr, cw - margin * 2);
+    const maxH = Math.max(48 * dpr, ch - margin * 2);
+
+    // Follow true hand contour aspect ratio (with gentle floor so 1-finger poses stay balanced)
+    const boxW = clamp(Math.max(rawW, rawH * 0.54, 52 * dpr), 52 * dpr, maxW);
+    const boxH = clamp(Math.max(rawH, rawW * 0.54, 52 * dpr), 52 * dpr, maxH);
+    const cx = (minX + maxX) * 0.5;
+    const cy = (minY - padTop + maxY + padBot) * 0.5;
+
+    const tx1 = clamp(cx - boxW * 0.5, margin, cw - boxW - margin);
+    const ty1 = clamp(cy - boxH * 0.5, margin, ch - boxH - margin);
+    const tx2 = tx1 + boxW;
+    const ty2 = ty1 + boxH;
+
+    // Velocity-adaptive box filter: snappy follow on motion, silky zero-jitter lock when steady
+    if (!this._smoothBox) {
+      this._smoothBox = [tx1, ty1, tx2, ty2];
+    } else {
+      const sb = this._smoothBox;
+      const move =
+        (Math.abs(tx1 - sb[0]) +
+          Math.abs(ty1 - sb[1]) +
+          Math.abs(tx2 - sb[2]) +
+          Math.abs(ty2 - sb[3])) *
+        0.25;
+      const alpha = clamp(0.26 + (move / (18 * dpr)) * 0.58, 0.26, 0.86);
+      const inv = 1 - alpha;
+      sb[0] = alpha * tx1 + inv * sb[0];
+      sb[1] = alpha * ty1 + inv * sb[1];
+      sb[2] = alpha * tx2 + inv * sb[2];
+      sb[3] = alpha * ty2 + inv * sb[3];
+    }
+
+    const [x1, y1, x2, y2] = this._smoothBox;
+    const bw = Math.max(20 * dpr, x2 - x1);
+    const bh = Math.max(20 * dpr, y2 - y1);
+    const minSide = Math.min(bw, bh);
+
+    const primaryCol = isStable
+      ? this._accentColor
+      : boxColor || (isError ? "#ff5a5f" : "#38bdf8");
+    const secondaryCol = isStable
+      ? this._accentEndColor || this._accentColor
+      : isError
+      ? "#fb7185"
+      : this.lastFrameState === "moving"
+      ? "#fbbf24"
+      : this._accentColor;
+
+    const strokeGrad = ctx.createLinearGradient(x1, y1, x2, y2);
+    strokeGrad.addColorStop(0, primaryCol);
+    strokeGrad.addColorStop(1, secondaryCol);
+
+    const radius = clamp(minSide * 0.12, 9 * dpr, 15 * dpr);
+    const cLen = clamp(minSide * 0.2, 13 * dpr, 24 * dpr);
+    const now = performance.now();
 
     ctx.save();
 
-    // Label pill above hand (bounding box hidden on web camera)
-    if (caption) {
-      ctx.font = `700 ${Math.round(12 * dpr)}px "JetBrains Mono", monospace`;
-      const tw = ctx.measureText(caption).width;
-      const pillW = tw + 14 * dpr;
-      const pillH = 22 * dpr;
-      const pillX = clamp(x1, 4, cw - pillW - 4);
-      const pillY = Math.max(4, y1 - pillH - 6 * dpr);
-
-      ctx.fillStyle = "rgba(12, 13, 16, 0.78)";
-      ctx.beginPath();
-      if (ctx.roundRect) {
-        ctx.roundRect(pillX, pillY, pillW, pillH, 6 * dpr);
-      } else {
-        ctx.rect(pillX, pillY, pillW, pillH);
-      }
-      ctx.fill();
-
-      ctx.fillStyle = boxColor;
-      ctx.textBaseline = "middle";
-      ctx.fillText(caption, pillX + 7 * dpr, pillY + pillH * 0.5);
+    // 1. Magnetic Lock-On Expanding Echo Pulse
+    if (this._lockPulseUntil > now) {
+      const t = 1 - (this._lockPulseUntil - now) / 340;
+      const expand = t * 11 * dpr;
+      this._traceRoundedRect(
+        ctx,
+        x1 - expand,
+        y1 - expand,
+        bw + expand * 2,
+        bh + expand * 2,
+        radius + expand * 0.5
+      );
+      ctx.strokeStyle = strokeGrad;
+      ctx.globalAlpha = (1 - t) * 0.55;
+      ctx.lineWidth = 2 * dpr;
+      ctx.stroke();
     }
 
-    // Skeleton connections (synced with website primary accent)
-    ctx.strokeStyle = this._getCssColor("--accent", "#22e58b");
-    ctx.globalAlpha = 0.85;
-    ctx.lineWidth = 2 * dpr;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    for (let i = 0; i < HAND_CONNECTIONS.length; i += 1) {
-      const [s, e] = HAND_CONNECTIONS[i];
-      ctx.moveTo(pts[s][0], pts[s][1]);
-      ctx.lineTo(pts[e][0], pts[e][1]);
-    }
+    // 2. Ultra-subtle frosted inner wash + hairline perimeter guide
+    this._traceRoundedRect(ctx, x1, y1, bw, bh, radius);
+    ctx.fillStyle = strokeGrad;
+    ctx.globalAlpha = isStable ? 0.07 : 0.035;
+    ctx.fill();
+
+    ctx.strokeStyle = strokeGrad;
+    ctx.globalAlpha = isStable ? 0.34 : 0.2;
+    ctx.lineWidth = 1.0 * dpr;
     ctx.stroke();
+
+    // 3. Animated Optical Scan Sweep Beam while catching/stabilizing
+    if (isScanning) {
+      ctx.save();
+      this._traceRoundedRect(ctx, x1, y1, bw, bh, radius);
+      ctx.clip();
+      const phase = (Math.sin(now * 0.0046) + 1) * 0.5;
+      const scanY = y1 + phase * bh;
+      const bandH = Math.max(22 * dpr, bh * 0.24);
+      const scanGrad = ctx.createLinearGradient(0, scanY - bandH, 0, scanY + bandH * 0.35);
+      scanGrad.addColorStop(0, "rgba(255,255,255,0)");
+      scanGrad.addColorStop(0.72, primaryCol);
+      scanGrad.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.globalAlpha = 0.16;
+      ctx.fillStyle = scanGrad;
+      ctx.fillRect(x1, scanY - bandH, bw, bandH * 1.35);
+
+      ctx.globalAlpha = 0.65;
+      ctx.fillStyle = strokeGrad;
+      ctx.fillRect(x1 + radius * 0.5, scanY - 0.7 * dpr, bw - radius, 1.4 * dpr);
+      ctx.restore();
+    }
+
+    // 4. Sculpted Luminous Precision Corner Brackets
+    ctx.save();
+    ctx.globalAlpha = 0.98;
+    ctx.strokeStyle = strokeGrad;
+    ctx.lineWidth = (isStable ? 3.0 : 2.6) * dpr;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.shadowColor = primaryCol;
+    ctx.shadowBlur = (isStable ? 11 : 7) * dpr;
+    ctx.beginPath();
+    // Top-left
+    ctx.moveTo(x1, y1 + cLen);
+    ctx.arcTo(x1, y1, x1 + cLen, y1, radius);
+    ctx.lineTo(x1 + cLen, y1);
+    // Top-right
+    ctx.moveTo(x2 - cLen, y1);
+    ctx.arcTo(x2, y1, x2, y1 + cLen, radius);
+    ctx.lineTo(x2, y1 + cLen);
+    // Bottom-right
+    ctx.moveTo(x2, y2 - cLen);
+    ctx.arcTo(x2, y2, x2 - cLen, y2, radius);
+    ctx.lineTo(x2 - cLen, y2);
+    // Bottom-left
+    ctx.moveTo(x1 + cLen, y2);
+    ctx.arcTo(x1, y2, x1, y2 - cLen, radius);
+    ctx.lineTo(x1, y2 - cLen);
+    ctx.stroke();
+
+    // Subtle cinema autofocus mid-edge lock ticks when stable
+    if (isStable && minSide > 84 * dpr) {
+      const tick = 5 * dpr;
+      const mx = x1 + bw * 0.5;
+      const my = y1 + bh * 0.5;
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 0.72;
+      ctx.lineWidth = 1.6 * dpr;
+      ctx.beginPath();
+      ctx.moveTo(mx - tick, y1);
+      ctx.lineTo(mx + tick, y1);
+      ctx.moveTo(mx - tick, y2);
+      ctx.lineTo(mx + tick, y2);
+      ctx.moveTo(x1, my - tick);
+      ctx.lineTo(x1, my + tick);
+      ctx.moveTo(x2, my - tick);
+      ctx.lineTo(x2, my + tick);
+      ctx.stroke();
+    }
+    ctx.restore();
+
     ctx.globalAlpha = 1;
 
-    // Landmark dots
-    for (let i = 0; i < 21; i += 1) {
-      ctx.beginPath();
-      ctx.fillStyle = i === 0 ? "#ff6b4a" : "#f5f3ee";
-      ctx.arc(pts[i][0], pts[i][1], (i === 0 ? 4.2 : 3.2) * dpr, 0, Math.PI * 2);
+    // 5. Frosted Glass Micro-HUD Status Pill anchored cleanly to the frame
+    if (caption) {
+      const font = `700 ${Math.round(11.5 * dpr)}px "JetBrains Mono", "Be Vietnam Pro", sans-serif`;
+      ctx.font = font;
+      if (caption !== this._cachedCaption || font !== this._cachedCaptionFont) {
+        this._cachedCaption = caption;
+        this._cachedCaptionFont = font;
+        this._cachedCaptionW = ctx.measureText(caption).width;
+      }
+      const dotR = 3.2 * dpr;
+      const padL = 10 * dpr;
+      const padR = 11 * dpr;
+      const dotGap = 7 * dpr;
+      const pillW = padL + dotR * 2 + dotGap + this._cachedCaptionW + padR;
+      const pillH = 24 * dpr;
+      const aboveY = y1 - pillH - 7 * dpr;
+      const tuckInside = aboveY < 46 * dpr;
+      const idealX = x1 + (bw - pillW) * 0.5;
+      const pillX = clamp(idealX, margin, cw - pillW - margin);
+      const pillY = tuckInside ? y1 + 8 * dpr : aboveY;
+      const pillRad = pillH * 0.5;
+
+      // Frosted dark pill surface
+      this._traceRoundedRect(ctx, pillX, pillY, pillW, pillH, pillRad);
+      ctx.fillStyle = "rgba(10, 12, 18, 0.80)";
       ctx.fill();
+
+      // Colored hairline border
+      ctx.strokeStyle = strokeGrad;
+      ctx.globalAlpha = isStable ? 0.78 : 0.48;
+      ctx.lineWidth = 1.15 * dpr;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      // Inline confidence micro-progress underline clipped to pill
+      const confFrac = clamp(this.lastConf || 0, 0, 1);
+      if (confFrac > 0.04 && !isError && this.lastFrameState !== "moving") {
+        ctx.save();
+        this._traceRoundedRect(ctx, pillX, pillY, pillW, pillH, pillRad);
+        ctx.clip();
+        ctx.fillStyle = strokeGrad;
+        ctx.globalAlpha = isStable ? 0.92 : 0.72;
+        ctx.fillRect(pillX, pillY + pillH - 2.2 * dpr, pillW * confFrac, 2.2 * dpr);
+        ctx.restore();
+      }
+
+      // Live glowing status dot
+      const dotCx = pillX + padL + dotR;
+      const dotCy = pillY + pillH * 0.5;
+      const dotAlpha = isScanning ? 0.55 + 0.45 * Math.sin(now * 0.01) : 1;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(dotCx, dotCy, dotR, 0, Math.PI * 2);
+      ctx.fillStyle = primaryCol;
+      ctx.globalAlpha = dotAlpha;
+      ctx.shadowColor = primaryCol;
+      ctx.shadowBlur = 6 * dpr;
+      ctx.fill();
+      ctx.restore();
+
+      // Crisp pill text
+      ctx.fillStyle = isStable ? "#f8fafc" : primaryCol;
+      ctx.textBaseline = "middle";
+      ctx.fillText(caption, dotCx + dotR + dotGap, dotCy + 0.5 * dpr);
     }
+
     ctx.restore();
   }
 }

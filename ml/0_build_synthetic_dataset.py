@@ -35,8 +35,8 @@ from features import (
 from vsl_poses import synthesize_pose_coords, synthesize_unknown_pose_coords
 
 LABELS = VSL_LABELS
-SAMPLES_PER_CLASS = 300
-UNKNOWN_SAMPLES = 1100
+SAMPLES_PER_CLASS = 360
+UNKNOWN_SAMPLES = 1200
 RANDOM_SEED = 42
 
 DEFAULT_POSE_WEIGHT = 1.5
@@ -140,15 +140,30 @@ def find_synthetic_images(label: str) -> list[Path]:
     ]
 
 
+def _mirror_x_coords(coords: np.ndarray) -> np.ndarray:
+    """Exact 3D horizontal mirror (Left hand <-> Right hand) preserving exact geometry."""
+    m = coords.copy()
+    m[:, 0] = -m[:, 0]
+    return m
+
+
 def extract_poses_from_paths(
-    landmarker: vision.HandLandmarker, paths: list[Path], pad: int = 60
+    landmarker: vision.HandLandmarker,
+    paths: list[Path],
+    pad: int = 60,
+    use_image_flip: bool = True,
 ) -> list[np.ndarray]:
-    """Run MediaPipe on orig + horizontally flipped variants and convert to isotropic coords."""
+    """Run MediaPipe and return exact L/R 3D-mirrored isotropic coordinate pairs.
+
+    Pairing every detected pose with its exact 3D mirror guarantees 100% Left/Right-hand
+    symmetry (fixing asymmetric MediaPipe detections on side-profile letters like O and S).
+    """
     detected: list[np.ndarray] = []
     for img_path in paths:
         rgb = preprocess_for_mediapipe(img_path, pad=pad)
         h, w = rgb.shape[:2]
-        for variant_rgb in (rgb, np.ascontiguousarray(cv2.flip(rgb, 1))):
+        variants = (rgb, np.ascontiguousarray(cv2.flip(rgb, 1))) if use_image_flip else (rgb,)
+        for variant_rgb in variants:
             mp_img = mp.Image(image_format=mp.ImageFormat.SRGB, data=variant_rgb)
             res = landmarker.detect(mp_img)
             if res.hand_landmarks:
@@ -156,7 +171,9 @@ def extract_poses_from_paths(
                     [[lm.x, lm.y, lm.z] for lm in res.hand_landmarks[0]],
                     dtype=np.float32,
                 )
-                detected.append(apply_aspect_ratio(coords, h, w))
+                iso = apply_aspect_ratio(coords, h, w)
+                detected.append(iso)
+                detected.append(_mirror_x_coords(iso))
     return detected
 
 
@@ -346,8 +363,9 @@ def main() -> None:
             pose_paths = find_pose_images(label)
             synth_paths = find_synthetic_images(label)
 
-            pose_coords = extract_poses_from_paths(landmarker, pose_paths, pad=60)
-            synth_coords = extract_poses_from_paths(landmarker, synth_paths, pad=20)
+            pose_coords = extract_poses_from_paths(landmarker, pose_paths, pad=60, use_image_flip=True)
+            # For large synthetic folders (e.g. 100 photos/class), extract orig + exact 3D mirror for clean 50/50 L/R balance
+            synth_coords = extract_poses_from_paths(landmarker, synth_paths, pad=20, use_image_flip=False)
             pose_coords_by_label[label] = pose_coords
             pose_feats_by_label[label] = [extract_features_from_coords(c) for c in pose_coords]
 
@@ -397,17 +415,23 @@ def main() -> None:
                     class_ood_clean.append(not use_occ)
                 pose_count = len(class_coords)
 
-            # 2. Secondary quota from assets/synthetic/<LABEL>
+            # 2. Secondary quota from assets/synthetic/<LABEL> (evenly shuffled across ALL images, L/R paired!)
             synth_count = 0
             if synth_coords:
                 target_after_synth = int(
-                    SAMPLES_PER_CLASS * (0.88 if pose_coords else 0.75)
+                    SAMPLES_PER_CLASS * (0.90 if pose_coords else 0.75)
                 )
-                for c in synth_coords:
-                    if len(class_coords) < target_after_synth:
-                        class_coords.append(c.copy())
-                        class_weights.append(synth_weight)
-                        class_ood_clean.append(True)
+                synth_quota = max(0, target_after_synth - len(class_coords))
+                # synth_coords is stored as [orig_0, mirror_0, orig_1, mirror_1, ...]
+                n_pairs = len(synth_coords) // 2
+                pair_order = rng.permutation(n_pairs)
+                picked_pairs = pair_order[: max(1, synth_quota // 2)]
+                for p_idx in picked_pairs:
+                    for off in (0, 1):
+                        if len(class_coords) < target_after_synth:
+                            class_coords.append(synth_coords[int(p_idx) * 2 + off].copy())
+                            class_weights.append(synth_weight)
+                            class_ood_clean.append(True)
                 while len(class_coords) < target_after_synth:
                     src = synth_coords[int(rng.integers(0, len(synth_coords)))]
                     use_wide = rng.random() < 0.75
